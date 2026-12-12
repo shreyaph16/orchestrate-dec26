@@ -27,3 +27,8 @@ venv/
 .vscode/
 .idea/
 .DS_Store
+
+# Generated run artifacts (traces and model-response caches are staged into code.zip, not committed)
+code/traces/
+code/cache/
+code/evaluation/evaluation_sample.md
