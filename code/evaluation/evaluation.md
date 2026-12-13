@@ -1,0 +1,511 @@
+# Evaluation (scored run)
+
+- Output header matches contract: **True**
+- Rows: 500 for 500 requests (missing: 0)
+- Verdicts: PASS 460, PARTIAL 40, FAIL 0
+- LLM claim judge: off (no API key or --no-judge)
+
+## Verdicts by case
+
+Each verdict reviews evidence retrieval, reasoning and the final decision. PASS: all checks hold. PARTIAL: decision is valid but an evidence or reasoning check failed. FAIL: a decision check failed.
+
+- **case_36** — PASS (7/7 checks). all checks hold
+- **case_37** — PASS (7/7 checks). all checks hold
+- **case_38** — PASS (7/7 checks). all checks hold
+- **case_41** — PASS (8/8 checks). all checks hold
+- **case_43** — PARTIAL (7/8 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_44** — PASS (7/7 checks). all checks hold
+- **case_46** — PASS (7/7 checks). all checks hold
+- **case_47** — PASS (8/8 checks). all checks hold
+- **case_48** — PASS (8/8 checks). all checks hold
+- **case_49** — PASS (7/7 checks). all checks hold
+- **case_50** — PASS (7/7 checks). all checks hold
+- **case_52** — PASS (8/8 checks). all checks hold
+- **case_54** — PASS (7/7 checks). all checks hold
+- **case_55** — PARTIAL (8/9 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_57** — PASS (7/7 checks). all checks hold
+- **case_58** — PASS (9/9 checks). all checks hold
+- **case_59** — PASS (7/7 checks). all checks hold
+- **case_60** — PASS (7/7 checks). all checks hold
+- **case_61** — PASS (7/7 checks). all checks hold
+- **case_62** — PASS (7/7 checks). all checks hold
+- **case_63** — PASS (7/7 checks). all checks hold
+- **case_64** — PASS (7/7 checks). all checks hold
+- **case_65** — PASS (7/7 checks). all checks hold
+- **case_67** — PASS (7/7 checks). all checks hold
+- **case_68** — PASS (8/8 checks). all checks hold
+- **case_70** — PARTIAL (7/8 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_71** — PASS (10/10 checks). all checks hold
+- **case_72** — PASS (8/8 checks). all checks hold
+- **case_73** — PASS (7/7 checks). all checks hold
+- **case_74** — PARTIAL (7/8 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_75** — PASS (7/7 checks). all checks hold
+- **case_76** — PASS (7/7 checks). all checks hold
+- **case_77** — PASS (8/8 checks). all checks hold
+- **case_78** — PARTIAL (9/10 checks). reasoning: creative claim cites a timestamp, image detail or copy line
+- **case_80** — PASS (8/8 checks). all checks hold
+- **case_81** — PARTIAL (7/8 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_82** — PASS (8/8 checks). all checks hold
+- **case_83** — PASS (9/9 checks). all checks hold
+- **case_85** — PASS (10/10 checks). all checks hold
+- **case_86** — PASS (10/10 checks). all checks hold
+- **case_87** — PASS (8/8 checks). all checks hold
+- **case_88** — PASS (7/7 checks). all checks hold
+- **case_89** — PASS (10/10 checks). all checks hold
+- **case_90** — PASS (7/7 checks). all checks hold
+- **case_91** — PASS (9/9 checks). all checks hold
+- **case_93** — PARTIAL (9/10 checks). reasoning: creative claim cites a timestamp, image detail or copy line
+- **case_94** — PASS (7/7 checks). all checks hold
+- **case_99** — PASS (7/7 checks). all checks hold
+- **case_100** — PASS (8/8 checks). all checks hold
+- **case_101** — PASS (7/7 checks). all checks hold
+- **case_102** — PARTIAL (7/8 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_103** — PASS (7/7 checks). all checks hold
+- **case_106** — PASS (8/8 checks). all checks hold
+- **case_107** — PASS (8/8 checks). all checks hold
+- **case_109** — PARTIAL (8/9 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_111** — PASS (7/7 checks). all checks hold
+- **case_112** — PASS (8/8 checks). all checks hold
+- **case_113** — PASS (9/9 checks). all checks hold
+- **case_114** — PARTIAL (7/8 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_115** — PASS (7/7 checks). all checks hold
+- **case_116** — PASS (7/7 checks). all checks hold
+- **case_117** — PASS (7/7 checks). all checks hold
+- **case_118** — PASS (8/8 checks). all checks hold
+- **case_119** — PARTIAL (8/9 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_121** — PASS (9/9 checks). all checks hold
+- **case_122** — PASS (9/9 checks). all checks hold
+- **case_123** — PASS (8/8 checks). all checks hold
+- **case_124** — PARTIAL (8/9 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_126** — PASS (10/10 checks). all checks hold
+- **case_127** — PASS (10/10 checks). all checks hold
+- **case_128** — PASS (10/10 checks). all checks hold
+- **case_129** — PASS (8/8 checks). all checks hold
+- **case_131** — PASS (8/8 checks). all checks hold
+- **case_132** — PASS (7/7 checks). all checks hold
+- **case_133** — PASS (7/7 checks). all checks hold
+- **case_134** — PASS (8/8 checks). all checks hold
+- **case_135** — PASS (7/7 checks). all checks hold
+- **case_138** — PASS (7/7 checks). all checks hold
+- **case_139** — PASS (8/8 checks). all checks hold
+- **case_140** — PASS (7/7 checks). all checks hold
+- **case_141** — PASS (7/7 checks). all checks hold
+- **case_142** — PASS (7/7 checks). all checks hold
+- **case_143** — PASS (8/8 checks). all checks hold
+- **case_145** — PASS (7/7 checks). all checks hold
+- **case_147** — PASS (7/7 checks). all checks hold
+- **case_148** — PASS (7/7 checks). all checks hold
+- **case_149** — PARTIAL (7/8 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_150** — PASS (7/7 checks). all checks hold
+- **case_151** — PASS (7/7 checks). all checks hold
+- **case_152** — PASS (7/7 checks). all checks hold
+- **case_153** — PASS (9/9 checks). all checks hold
+- **case_155** — PASS (7/7 checks). all checks hold
+- **case_156** — PASS (7/7 checks). all checks hold
+- **case_157** — PASS (7/7 checks). all checks hold
+- **case_158** — PASS (7/7 checks). all checks hold
+- **case_160** — PASS (8/8 checks). all checks hold
+- **case_161** — PASS (9/9 checks). all checks hold
+- **case_162** — PASS (7/7 checks). all checks hold
+- **case_164** — PASS (7/7 checks). all checks hold
+- **case_165** — PASS (8/8 checks). all checks hold
+- **case_166** — PASS (8/8 checks). all checks hold
+- **case_168** — PARTIAL (8/9 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_169** — PASS (7/7 checks). all checks hold
+- **case_170** — PASS (8/8 checks). all checks hold
+- **case_171** — PASS (7/7 checks). all checks hold
+- **case_172** — PARTIAL (8/9 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_173** — PASS (7/7 checks). all checks hold
+- **case_175** — PASS (7/7 checks). all checks hold
+- **case_176** — PASS (8/8 checks). all checks hold
+- **case_177** — PARTIAL (7/8 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_178** — PASS (7/7 checks). all checks hold
+- **case_179** — PASS (7/7 checks). all checks hold
+- **case_180** — PASS (7/7 checks). all checks hold
+- **case_182** — PASS (9/9 checks). all checks hold
+- **case_183** — PASS (7/7 checks). all checks hold
+- **case_184** — PASS (8/8 checks). all checks hold
+- **case_188** — PASS (7/7 checks). all checks hold
+- **case_189** — PASS (8/8 checks). all checks hold
+- **case_190** — PASS (8/8 checks). all checks hold
+- **case_191** — PASS (7/7 checks). all checks hold
+- **case_192** — PASS (10/10 checks). all checks hold
+- **case_193** — PASS (8/8 checks). all checks hold
+- **case_195** — PASS (8/8 checks). all checks hold
+- **case_196** — PASS (9/9 checks). all checks hold
+- **case_197** — PASS (7/7 checks). all checks hold
+- **case_198** — PASS (7/7 checks). all checks hold
+- **case_199** — PASS (7/7 checks). all checks hold
+- **case_200** — PASS (10/10 checks). all checks hold
+- **case_201** — PASS (7/7 checks). all checks hold
+- **case_202** — PASS (7/7 checks). all checks hold
+- **case_205** — PASS (8/8 checks). all checks hold
+- **case_207** — PASS (8/8 checks). all checks hold
+- **case_208** — PASS (7/7 checks). all checks hold
+- **case_209** — PASS (7/7 checks). all checks hold
+- **case_210** — PASS (9/9 checks). all checks hold
+- **case_211** — PASS (7/7 checks). all checks hold
+- **case_212** — PASS (7/7 checks). all checks hold
+- **case_213** — PASS (7/7 checks). all checks hold
+- **case_214** — PASS (7/7 checks). all checks hold
+- **case_215** — PASS (7/7 checks). all checks hold
+- **case_216** — PASS (10/10 checks). all checks hold
+- **case_217** — PASS (7/7 checks). all checks hold
+- **case_218** — PASS (7/7 checks). all checks hold
+- **case_219** — PASS (8/8 checks). all checks hold
+- **case_221** — PASS (8/8 checks). all checks hold
+- **case_222** — PASS (10/10 checks). all checks hold
+- **case_224** — PASS (8/8 checks). all checks hold
+- **case_225** — PASS (8/8 checks). all checks hold
+- **case_226** — PASS (7/7 checks). all checks hold
+- **case_227** — PASS (8/8 checks). all checks hold
+- **case_228** — PASS (10/10 checks). all checks hold
+- **case_229** — PASS (8/8 checks). all checks hold
+- **case_231** — PASS (7/7 checks). all checks hold
+- **case_232** — PASS (9/9 checks). all checks hold
+- **case_233** — PASS (9/9 checks). all checks hold
+- **case_234** — PASS (7/7 checks). all checks hold
+- **case_235** — PASS (9/9 checks). all checks hold
+- **case_236** — PASS (8/8 checks). all checks hold
+- **case_237** — PASS (7/7 checks). all checks hold
+- **case_238** — PARTIAL (7/8 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_240** — PASS (7/7 checks). all checks hold
+- **case_241** — PARTIAL (9/10 checks). reasoning: creative claim cites a timestamp, image detail or copy line
+- **case_242** — PASS (7/7 checks). all checks hold
+- **case_243** — PASS (7/7 checks). all checks hold
+- **case_244** — PASS (8/8 checks). all checks hold
+- **case_245** — PASS (7/7 checks). all checks hold
+- **case_246** — PASS (10/10 checks). all checks hold
+- **case_247** — PASS (7/7 checks). all checks hold
+- **case_249** — PASS (10/10 checks). all checks hold
+- **case_250** — PASS (8/8 checks). all checks hold
+- **case_251** — PASS (9/9 checks). all checks hold
+- **case_253** — PARTIAL (7/8 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_254** — PASS (8/8 checks). all checks hold
+- **case_255** — PASS (7/7 checks). all checks hold
+- **case_256** — PASS (7/7 checks). all checks hold
+- **case_257** — PASS (7/7 checks). all checks hold
+- **case_258** — PASS (7/7 checks). all checks hold
+- **case_260** — PASS (9/9 checks). all checks hold
+- **case_261** — PASS (7/7 checks). all checks hold
+- **case_263** — PASS (9/9 checks). all checks hold
+- **case_264** — PASS (8/8 checks). all checks hold
+- **case_265** — PASS (7/7 checks). all checks hold
+- **case_266** — PASS (7/7 checks). all checks hold
+- **case_267** — PASS (7/7 checks). all checks hold
+- **case_268** — PASS (10/10 checks). all checks hold
+- **case_270** — PASS (7/7 checks). all checks hold
+- **case_272** — PASS (7/7 checks). all checks hold
+- **case_273** — PASS (7/7 checks). all checks hold
+- **case_274** — PASS (7/7 checks). all checks hold
+- **case_275** — PASS (8/8 checks). all checks hold
+- **case_276** — PASS (7/7 checks). all checks hold
+- **case_277** — PASS (7/7 checks). all checks hold
+- **case_281** — PARTIAL (8/9 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_282** — PASS (7/7 checks). all checks hold
+- **case_283** — PASS (8/8 checks). all checks hold
+- **case_285** — PASS (7/7 checks). all checks hold
+- **case_287** — PASS (7/7 checks). all checks hold
+- **case_288** — PASS (7/7 checks). all checks hold
+- **case_289** — PASS (7/7 checks). all checks hold
+- **case_290** — PASS (7/7 checks). all checks hold
+- **case_291** — PASS (7/7 checks). all checks hold
+- **case_293** — PASS (7/7 checks). all checks hold
+- **case_294** — PASS (8/8 checks). all checks hold
+- **case_295** — PASS (7/7 checks). all checks hold
+- **case_296** — PASS (7/7 checks). all checks hold
+- **case_297** — PASS (7/7 checks). all checks hold
+- **case_298** — PASS (8/8 checks). all checks hold
+- **case_299** — PASS (7/7 checks). all checks hold
+- **case_300** — PASS (8/8 checks). all checks hold
+- **case_302** — PASS (10/10 checks). all checks hold
+- **case_303** — PASS (7/7 checks). all checks hold
+- **case_304** — PASS (7/7 checks). all checks hold
+- **case_305** — PARTIAL (9/10 checks). reasoning: creative claim cites a timestamp, image detail or copy line
+- **case_306** — PASS (7/7 checks). all checks hold
+- **case_307** — PASS (7/7 checks). all checks hold
+- **case_308** — PASS (7/7 checks). all checks hold
+- **case_309** — PASS (7/7 checks). all checks hold
+- **case_311** — PASS (8/8 checks). all checks hold
+- **case_312** — PASS (7/7 checks). all checks hold
+- **case_313** — PASS (8/8 checks). all checks hold
+- **case_314** — PASS (7/7 checks). all checks hold
+- **case_315** — PARTIAL (7/8 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_316** — PASS (7/7 checks). all checks hold
+- **case_317** — PASS (8/8 checks). all checks hold
+- **case_318** — PASS (8/8 checks). all checks hold
+- **case_319** — PASS (8/8 checks). all checks hold
+- **case_320** — PASS (8/8 checks). all checks hold
+- **case_322** — PASS (7/7 checks). all checks hold
+- **case_323** — PASS (7/7 checks). all checks hold
+- **case_325** — PASS (7/7 checks). all checks hold
+- **case_326** — PASS (7/7 checks). all checks hold
+- **case_327** — PASS (8/8 checks). all checks hold
+- **case_328** — PASS (8/8 checks). all checks hold
+- **case_329** — PASS (7/7 checks). all checks hold
+- **case_330** — PASS (7/7 checks). all checks hold
+- **case_331** — PASS (8/8 checks). all checks hold
+- **case_332** — PASS (8/8 checks). all checks hold
+- **case_333** — PASS (8/8 checks). all checks hold
+- **case_334** — PASS (7/7 checks). all checks hold
+- **case_335** — PASS (7/7 checks). all checks hold
+- **case_336** — PASS (7/7 checks). all checks hold
+- **case_337** — PASS (8/8 checks). all checks hold
+- **case_339** — PASS (7/7 checks). all checks hold
+- **case_340** — PASS (7/7 checks). all checks hold
+- **case_342** — PASS (7/7 checks). all checks hold
+- **case_343** — PASS (7/7 checks). all checks hold
+- **case_346** — PASS (7/7 checks). all checks hold
+- **case_347** — PASS (8/8 checks). all checks hold
+- **case_348** — PARTIAL (7/8 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_349** — PASS (7/7 checks). all checks hold
+- **case_350** — PASS (7/7 checks). all checks hold
+- **case_351** — PASS (7/7 checks). all checks hold
+- **case_352** — PASS (9/9 checks). all checks hold
+- **case_353** — PASS (7/7 checks). all checks hold
+- **case_354** — PASS (7/7 checks). all checks hold
+- **case_355** — PASS (8/8 checks). all checks hold
+- **case_358** — PASS (7/7 checks). all checks hold
+- **case_359** — PASS (8/8 checks). all checks hold
+- **case_360** — PASS (7/7 checks). all checks hold
+- **case_361** — PASS (7/7 checks). all checks hold
+- **case_362** — PASS (7/7 checks). all checks hold
+- **case_364** — PASS (7/7 checks). all checks hold
+- **case_365** — PASS (7/7 checks). all checks hold
+- **case_366** — PASS (9/9 checks). all checks hold
+- **case_367** — PASS (7/7 checks). all checks hold
+- **case_370** — PASS (7/7 checks). all checks hold
+- **case_371** — PASS (8/8 checks). all checks hold
+- **case_372** — PASS (7/7 checks). all checks hold
+- **case_374** — PASS (9/9 checks). all checks hold
+- **case_375** — PASS (8/8 checks). all checks hold
+- **case_376** — PASS (10/10 checks). all checks hold
+- **case_377** — PASS (8/8 checks). all checks hold
+- **case_378** — PASS (8/8 checks). all checks hold
+- **case_379** — PASS (10/10 checks). all checks hold
+- **case_380** — PASS (7/7 checks). all checks hold
+- **case_382** — PASS (7/7 checks). all checks hold
+- **case_383** — PASS (8/8 checks). all checks hold
+- **case_384** — PASS (8/8 checks). all checks hold
+- **case_385** — PASS (7/7 checks). all checks hold
+- **case_386** — PASS (8/8 checks). all checks hold
+- **case_387** — PASS (7/7 checks). all checks hold
+- **case_388** — PARTIAL (9/10 checks). reasoning: creative claim cites a timestamp, image detail or copy line
+- **case_389** — PASS (7/7 checks). all checks hold
+- **case_390** — PASS (8/8 checks). all checks hold
+- **case_391** — PASS (10/10 checks). all checks hold
+- **case_392** — PASS (8/8 checks). all checks hold
+- **case_393** — PASS (8/8 checks). all checks hold
+- **case_394** — PASS (10/10 checks). all checks hold
+- **case_395** — PASS (7/7 checks). all checks hold
+- **case_396** — PASS (7/7 checks). all checks hold
+- **case_397** — PASS (10/10 checks). all checks hold
+- **case_398** — PASS (7/7 checks). all checks hold
+- **case_399** — PASS (10/10 checks). all checks hold
+- **case_400** — PASS (7/7 checks). all checks hold
+- **case_401** — PASS (8/8 checks). all checks hold
+- **case_402** — PASS (8/8 checks). all checks hold
+- **case_404** — PASS (8/8 checks). all checks hold
+- **case_406** — PASS (9/9 checks). all checks hold
+- **case_407** — PASS (7/7 checks). all checks hold
+- **case_408** — PASS (7/7 checks). all checks hold
+- **case_409** — PARTIAL (9/10 checks). reasoning: creative claim cites a timestamp, image detail or copy line
+- **case_411** — PASS (8/8 checks). all checks hold
+- **case_412** — PASS (8/8 checks). all checks hold
+- **case_413** — PASS (7/7 checks). all checks hold
+- **case_414** — PASS (9/9 checks). all checks hold
+- **case_415** — PASS (9/9 checks). all checks hold
+- **case_416** — PASS (8/8 checks). all checks hold
+- **case_417** — PASS (7/7 checks). all checks hold
+- **case_418** — PARTIAL (7/8 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_419** — PASS (7/7 checks). all checks hold
+- **case_421** — PARTIAL (7/8 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_422** — PARTIAL (7/8 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_423** — PASS (7/7 checks). all checks hold
+- **case_424** — PASS (8/8 checks). all checks hold
+- **case_425** — PASS (7/7 checks). all checks hold
+- **case_426** — PASS (7/7 checks). all checks hold
+- **case_427** — PASS (8/8 checks). all checks hold
+- **case_429** — PASS (7/7 checks). all checks hold
+- **case_430** — PASS (7/7 checks). all checks hold
+- **case_431** — PASS (7/7 checks). all checks hold
+- **case_432** — PASS (9/9 checks). all checks hold
+- **case_433** — PASS (7/7 checks). all checks hold
+- **case_434** — PASS (7/7 checks). all checks hold
+- **case_435** — PASS (10/10 checks). all checks hold
+- **case_436** — PASS (7/7 checks). all checks hold
+- **case_437** — PASS (10/10 checks). all checks hold
+- **case_438** — PASS (8/8 checks). all checks hold
+- **case_440** — PASS (7/7 checks). all checks hold
+- **case_441** — PASS (7/7 checks). all checks hold
+- **case_442** — PASS (7/7 checks). all checks hold
+- **case_443** — PASS (7/7 checks). all checks hold
+- **case_444** — PASS (7/7 checks). all checks hold
+- **case_446** — PASS (9/9 checks). all checks hold
+- **case_447** — PASS (7/7 checks). all checks hold
+- **case_448** — PASS (7/7 checks). all checks hold
+- **case_449** — PASS (9/9 checks). all checks hold
+- **case_450** — PASS (7/7 checks). all checks hold
+- **case_451** — PASS (7/7 checks). all checks hold
+- **case_452** — PASS (7/7 checks). all checks hold
+- **case_453** — PASS (7/7 checks). all checks hold
+- **case_454** — PARTIAL (9/10 checks). reasoning: creative claim cites a timestamp, image detail or copy line
+- **case_455** — PARTIAL (9/10 checks). reasoning: creative claim cites a timestamp, image detail or copy line
+- **case_456** — PASS (10/10 checks). all checks hold
+- **case_457** — PASS (8/8 checks). all checks hold
+- **case_458** — PASS (9/9 checks). all checks hold
+- **case_459** — PASS (7/7 checks). all checks hold
+- **case_460** — PASS (7/7 checks). all checks hold
+- **case_461** — PASS (7/7 checks). all checks hold
+- **case_462** — PASS (7/7 checks). all checks hold
+- **case_463** — PASS (7/7 checks). all checks hold
+- **case_464** — PASS (7/7 checks). all checks hold
+- **case_465** — PASS (8/8 checks). all checks hold
+- **case_466** — PASS (7/7 checks). all checks hold
+- **case_467** — PASS (7/7 checks). all checks hold
+- **case_468** — PASS (7/7 checks). all checks hold
+- **case_469** — PASS (7/7 checks). all checks hold
+- **case_470** — PASS (7/7 checks). all checks hold
+- **case_471** — PASS (9/9 checks). all checks hold
+- **case_472** — PASS (7/7 checks). all checks hold
+- **case_473** — PASS (7/7 checks). all checks hold
+- **case_474** — PASS (9/9 checks). all checks hold
+- **case_477** — PASS (7/7 checks). all checks hold
+- **case_479** — PASS (9/9 checks). all checks hold
+- **case_480** — PASS (7/7 checks). all checks hold
+- **case_481** — PASS (7/7 checks). all checks hold
+- **case_482** — PARTIAL (8/9 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_483** — PASS (7/7 checks). all checks hold
+- **case_484** — PASS (7/7 checks). all checks hold
+- **case_485** — PASS (7/7 checks). all checks hold
+- **case_486** — PASS (8/8 checks). all checks hold
+- **case_487** — PASS (8/8 checks). all checks hold
+- **case_488** — PASS (7/7 checks). all checks hold
+- **case_490** — PASS (9/9 checks). all checks hold
+- **case_491** — PASS (7/7 checks). all checks hold
+- **case_492** — PASS (7/7 checks). all checks hold
+- **case_494** — PASS (8/8 checks). all checks hold
+- **case_495** — PASS (8/8 checks). all checks hold
+- **case_497** — PASS (7/7 checks). all checks hold
+- **case_498** — PASS (8/8 checks). all checks hold
+- **case_499** — PASS (7/7 checks). all checks hold
+- **case_500** — PASS (8/8 checks). all checks hold
+- **case_501** — PASS (8/8 checks). all checks hold
+- **case_502** — PASS (7/7 checks). all checks hold
+- **case_503** — PASS (8/8 checks). all checks hold
+- **case_505** — PASS (7/7 checks). all checks hold
+- **case_507** — PASS (7/7 checks). all checks hold
+- **case_510** — PASS (7/7 checks). all checks hold
+- **case_512** — PASS (7/7 checks). all checks hold
+- **case_513** — PASS (7/7 checks). all checks hold
+- **case_514** — PASS (7/7 checks). all checks hold
+- **case_515** — PASS (8/8 checks). all checks hold
+- **case_516** — PASS (7/7 checks). all checks hold
+- **case_517** — PASS (7/7 checks). all checks hold
+- **case_518** — PASS (7/7 checks). all checks hold
+- **case_519** — PASS (7/7 checks). all checks hold
+- **case_520** — PASS (7/7 checks). all checks hold
+- **case_521** — PASS (7/7 checks). all checks hold
+- **case_522** — PASS (8/8 checks). all checks hold
+- **case_523** — PASS (8/8 checks). all checks hold
+- **case_525** — PASS (9/9 checks). all checks hold
+- **case_526** — PASS (7/7 checks). all checks hold
+- **case_528** — PASS (9/9 checks). all checks hold
+- **case_529** — PASS (7/7 checks). all checks hold
+- **case_531** — PASS (8/8 checks). all checks hold
+- **case_532** — PASS (7/7 checks). all checks hold
+- **case_533** — PASS (8/8 checks). all checks hold
+- **case_534** — PASS (7/7 checks). all checks hold
+- **case_535** — PARTIAL (7/8 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_536** — PASS (10/10 checks). all checks hold
+- **case_537** — PASS (7/7 checks). all checks hold
+- **case_538** — PASS (7/7 checks). all checks hold
+- **case_539** — PASS (8/8 checks). all checks hold
+- **case_541** — PASS (8/8 checks). all checks hold
+- **case_542** — PASS (7/7 checks). all checks hold
+- **case_543** — PASS (7/7 checks). all checks hold
+- **case_544** — PASS (7/7 checks). all checks hold
+- **case_545** — PASS (8/8 checks). all checks hold
+- **case_546** — PASS (7/7 checks). all checks hold
+- **case_547** — PASS (7/7 checks). all checks hold
+- **case_548** — PASS (7/7 checks). all checks hold
+- **case_550** — PASS (9/9 checks). all checks hold
+- **case_551** — PASS (7/7 checks). all checks hold
+- **case_552** — PASS (7/7 checks). all checks hold
+- **case_553** — PASS (7/7 checks). all checks hold
+- **case_554** — PASS (7/7 checks). all checks hold
+- **case_555** — PASS (8/8 checks). all checks hold
+- **case_556** — PASS (7/7 checks). all checks hold
+- **case_557** — PASS (7/7 checks). all checks hold
+- **case_559** — PASS (8/8 checks). all checks hold
+- **case_561** — PASS (10/10 checks). all checks hold
+- **case_562** — PASS (7/7 checks). all checks hold
+- **case_565** — PASS (8/8 checks). all checks hold
+- **case_567** — PASS (7/7 checks). all checks hold
+- **case_568** — PARTIAL (7/8 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_569** — PASS (7/7 checks). all checks hold
+- **case_570** — PASS (8/8 checks). all checks hold
+- **case_571** — PARTIAL (8/9 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_572** — PASS (7/7 checks). all checks hold
+- **case_573** — PASS (7/7 checks). all checks hold
+- **case_574** — PASS (7/7 checks). all checks hold
+- **case_575** — PASS (7/7 checks). all checks hold
+- **case_576** — PASS (7/7 checks). all checks hold
+- **case_577** — PASS (7/7 checks). all checks hold
+- **case_578** — PARTIAL (8/9 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_579** — PARTIAL (9/10 checks). reasoning: creative claim cites a timestamp, image detail or copy line
+- **case_580** — PASS (7/7 checks). all checks hold
+- **case_581** — PASS (7/7 checks). all checks hold
+- **case_582** — PASS (7/7 checks). all checks hold
+- **case_584** — PASS (7/7 checks). all checks hold
+- **case_585** — PASS (7/7 checks). all checks hold
+- **case_586** — PASS (7/7 checks). all checks hold
+- **case_587** — PASS (7/7 checks). all checks hold
+- **case_588** — PARTIAL (9/10 checks). reasoning: creative claim cites a timestamp, image detail or copy line
+- **case_589** — PASS (7/7 checks). all checks hold
+- **case_590** — PASS (7/7 checks). all checks hold
+- **case_591** — PASS (7/7 checks). all checks hold
+- **case_592** — PASS (9/9 checks). all checks hold
+- **case_593** — PASS (7/7 checks). all checks hold
+- **case_595** — PASS (7/7 checks). all checks hold
+- **case_596** — PASS (8/8 checks). all checks hold
+- **case_597** — PASS (8/8 checks). all checks hold
+- **case_598** — PASS (9/9 checks). all checks hold
+- **case_599** — PASS (7/7 checks). all checks hold
+- **case_600** — PASS (8/8 checks). all checks hold
+- **case_601** — PASS (8/8 checks). all checks hold
+- **case_602** — PASS (7/7 checks). all checks hold
+- **case_603** — PASS (7/7 checks). all checks hold
+- **case_604** — PASS (7/7 checks). all checks hold
+- **case_605** — PASS (7/7 checks). all checks hold
+- **case_606** — PASS (7/7 checks). all checks hold
+- **case_607** — PASS (7/7 checks). all checks hold
+- **case_608** — PASS (7/7 checks). all checks hold
+- **case_609** — PASS (8/8 checks). all checks hold
+- **case_610** — PASS (7/7 checks). all checks hold
+- **case_611** — PASS (7/7 checks). all checks hold
+- **case_612** — PASS (10/10 checks). all checks hold
+- **case_613** — PASS (8/8 checks). all checks hold
+- **case_614** — PASS (7/7 checks). all checks hold
+- **case_617** — PASS (7/7 checks). all checks hold
+- **case_618** — PASS (8/8 checks). all checks hold
+- **case_619** — PASS (8/8 checks). all checks hold
+- **case_620** — PASS (7/7 checks). all checks hold
+- **case_621** — PARTIAL (7/8 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_622** — PASS (7/7 checks). all checks hold
+- **case_624** — PASS (7/7 checks). all checks hold
+- **case_625** — PASS (7/7 checks). all checks hold
+- **case_626** — PASS (7/7 checks). all checks hold
+- **case_627** — PASS (10/10 checks). all checks hold
+- **case_628** — PASS (8/8 checks). all checks hold
+- **case_629** — PASS (7/7 checks). all checks hold
+- **case_631** — PASS (8/8 checks). all checks hold
+- **case_632** — PASS (8/8 checks). all checks hold
+- **case_634** — PARTIAL (7/8 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_635** — PARTIAL (7/8 checks). evidence: pending reports surfaced as pending (1 at cutoff)
+- **case_638** — PASS (8/8 checks). all checks hold
+- **case_639** — PASS (8/8 checks). all checks hold
+- **case_640** — PASS (8/8 checks). all checks hold
+- **case_641** — PASS (8/8 checks). all checks hold
+- **case_642** — PASS (9/9 checks). all checks hold
+- **case_643** — PASS (9/9 checks). all checks hold
