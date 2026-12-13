@@ -127,7 +127,7 @@ def main(argv=None):
     ordered = [results[r["case_id"]] for r in reqs]
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with open(out_path, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=OUTPUT_COLUMNS)
+        w = csv.DictWriter(f, fieldnames=OUTPUT_COLUMNS, lineterminator="\n")  # LF, as the contract requires
         w.writeheader()
         for row, _ in ordered:
             w.writerow({c: row[c] for c in OUTPUT_COLUMNS})
