@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import config  # noqa: E402
 from agent.data import DataStore  # noqa: E402
+from agent.backends import CredentialError  # noqa: E402
 from agent.llm import LLM, USAGE  # noqa: E402
 from agent.pipeline import Agent  # noqa: E402
 from agent.validator import OUTPUT_COLUMNS  # noqa: E402
@@ -35,7 +36,11 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     store = DataStore()
-    llm = LLM()
+    try:
+        llm = LLM()
+    except CredentialError as e:
+        print(str(e), file=sys.stderr)
+        return 2
     agent = Agent(store, llm)
     reqs = store.load_requests(INPUTS[args.input])
     if args.cases:
@@ -47,16 +52,15 @@ def main(argv=None):
     run_dir = config.TRACE_DIR / args.input
     run_dir.mkdir(parents=True, exist_ok=True)
     out_path = Path(args.out) if args.out else (config.OUTPUT_CSV if args.input == "scored" else run_dir / "output.csv")
+    print(llm.describe(), file=sys.stderr)
     if llm.available():
         problem = llm.preflight()
         if problem:
-            print(f"The {llm.provider} API key in config.api_key (or the environment) did not work: {problem}",
+            c = llm.credentials
+            print(f"The {c.provider} backend rejected the key from {c.source} ({c.reason}): {problem}\n"
+                  f"If this is the wrong provider, set provider in code/config.py or CAMPAIGN_AGENT_PROVIDER.",
                   file=sys.stderr)
             return 2
-        print(f"provider: {llm.provider} | small model: {llm.model_for('small')} | large model: {llm.model_for('large')}",
-              file=sys.stderr)
-    else:
-        print("no API key configured: model steps use deterministic fallbacks", file=sys.stderr)
     print(f"requests: {len(reqs)} | output: {out_path}", file=sys.stderr)
 
     t0 = time.time()

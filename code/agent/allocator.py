@@ -111,7 +111,7 @@ def allocate(ev: CaseEvidence, spec: RequestSpec, pairs: list[PairMetrics], clf:
 
     shared = _active_shared_cap(spec)
     if spec.full_budget_alternatives or any(limits[(p.scope_id, p.ad_id)].indivisible for p in candidates):
-        return _alternatives(spec, candidates, limits, rejected, shared, terms)
+        return _alternatives(spec, candidates, limits, rejected, shared, terms, scope_by_id)
 
     candidates.sort(key=lambda p: (p.rank_key, p.scope_id, p.ad_id))
     room = {sid: (s["max_spend_usd"] if s["max_spend_usd"] is not None else math.inf) for sid, s in scope_by_id.items()}
@@ -145,14 +145,25 @@ def _active_shared_cap(spec):
     return max(caps, key=lambda c: c.get("effective_on") or "") if caps else None
 
 
-def _alternatives(spec, candidates, limits, rejected, shared, terms):
+def _alternatives(spec, candidates, limits, rejected, shared, terms, scope_by_id):
     """All-or-nothing bookings: project each at its block price and pick the best one."""
     best, options = None, []
     for p in candidates:
         lc = limits[(p.scope_id, p.ad_id)]
-        price = lc.max_spend if lc.max_spend is not None else spec.budget_usd
-        if price > spec.budget_usd + 1e-9:
-            rejected.append({"scope_id": p.scope_id, "ad_id": p.ad_id, "reasons": ["block price exceeds budget"]})
+        cap = scope_by_id[p.scope_id]["max_spend_usd"]
+        # Signed block price if there is one; otherwise the full budget, limited by the scope's cap.
+        price = lc.max_spend if lc.max_spend is not None else min(spec.budget_usd, cap if cap is not None else math.inf)
+        reason = None
+        if price <= 0:
+            reason = "no bookable amount"
+        elif price > spec.budget_usd + 1e-9:
+            reason = "block price exceeds budget"
+        elif cap is not None and price > cap + 1e-9:
+            reason = "block price exceeds scope cap"
+        elif shared and p.ad_id in shared["ad_ids"] and price > shared["amount_usd"] + 1e-9:
+            reason = "block price exceeds shared cap"
+        if reason:
+            rejected.append({"scope_id": p.scope_id, "ad_id": p.ad_id, "reasons": [reason]})
             continue
         rate = p.outcomes / p.spend_usd if p.spend_usd else 0
         proj = price * rate

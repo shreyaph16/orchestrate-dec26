@@ -23,6 +23,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
 import config  # noqa: E402
+from agent.backends import CredentialError  # noqa: E402
 from agent.llm import LLM, USAGE  # noqa: E402
 
 JUDGE_SCHEMA = {
@@ -195,8 +196,12 @@ def main(argv=None):
             t = json.loads(line)
             traces[t["case_id"]] = t
     golds = load_csv(config.DATASET / "sample_output.csv") if args.run == "sample" else {}
-    llm = LLM()
-    use_judge = llm.available() and not args.no_judge
+    try:
+        llm = LLM()
+    except CredentialError as e:
+        print(f"{e}\nRunning without the LLM judge.", file=sys.stderr)
+        llm = None
+    use_judge = llm is not None and llm.available() and not args.no_judge
     if use_judge and llm.preflight():
         print("model key did not work; running without the LLM judge", file=sys.stderr)
         use_judge = False

@@ -32,27 +32,45 @@ From the repository root:
 pip install -r code/requirements.txt
 ```
 
-### 3. Add an API key (Anthropic or Google Gemini)
+### 3. Add an API key (Google Gemini or Anthropic)
 
-Either key type works. The agent detects the provider from the key's prefix (`sk-ant-…` is Anthropic,
-`AIza…` is Gemini). Use one of these:
+Set the key in `code/config.py`. Do not commit it.
 
-- Edit `code/config.py` and set `api_key = "your-key"`. Do not commit it.
-- Or set an environment variable instead of editing the file:
-
-```bash
-export CAMPAIGN_AGENT_API_KEY="your-key"
+```python
+api_key = "your-key"
+provider = "auto"      # or "gemini" / "anthropic" to force the backend
 ```
 
-To force a provider, set `CAMPAIGN_AGENT_PROVIDER=anthropic` or `gemini`. To pin models, set
-`CAMPAIGN_AGENT_MODEL_SMALL` and `CAMPAIGN_AGENT_MODEL_LARGE`. Defaults are listed in `config.MODELS`.
+Or use environment variables: `CAMPAIGN_AGENT_API_KEY` (with `CAMPAIGN_AGENT_PROVIDER`), or
+`GEMINI_API_KEY`, `GOOGLE_API_KEY` or `ANTHROPIC_API_KEY`.
 
-The run checks the key with one small call before it processes any request. If the key does not work,
-it stops with the provider's error message and writes nothing.
+How the backend is chosen (`code/agent/backends/__init__.py`):
+
+| Key | Backend |
+|---|---|
+| Starts with `AIza` or `AQ.` (Google keys), or comes from `GEMINI_API_KEY` / `GOOGLE_API_KEY` | Gemini |
+| Starts with `sk-ant-` | Anthropic |
+| Any other format | Checked against Gemini's free model list. If Gemini rejects it, the run stops and asks you to set `provider` |
+
+- A key in `config.api_key` takes priority over every environment variable. An `ANTHROPIC_API_KEY` left
+  in your shell is never used in place of a Gemini key.
+- A key is sent to Anthropic only if it is an Anthropic key, or if `provider = "anthropic"` is set.
+- The first line of every run names the backend, where the key came from and which models were chosen.
+- The run then checks the key with one small call before it processes any request. If the key does not
+  work, it stops with the provider's error message and writes nothing.
+- Gemini models are chosen from `config.MODELS["gemini"]`: the first one your key can access is used.
+  To pin models, set `CAMPAIGN_AGENT_MODEL_SMALL` and `CAMPAIGN_AGENT_MODEL_LARGE`.
 
 Without a key the agent still runs end to end. The model steps then use deterministic rules and
 templates, and the evaluator marks what it could not verify, such as creative requirements that need
 vision.
+
+To check backend selection without a real key, and to run the whole agent through the Gemini backend
+with a stand-in client:
+
+```bash
+python3 code/tests/test_backends.py
+```
 
 ### 4. Reproduce `output.csv` (the 500 scored requests)
 
@@ -109,7 +127,8 @@ unallocated budget, decision metrics, evidence citations and comparisons. The re
 
 | Symptom | Fix |
 |---|---|
-| `The … API key … did not work` | Check the key, or force the provider with `CAMPAIGN_AGENT_PROVIDER` |
+| `The gemini/anthropic backend rejected the key` | Check the key. If the backend is wrong, set `provider` in `code/config.py` |
+| `Could not tell which provider the key … belongs to` | Set `provider = "gemini"` (or `"anthropic"`) in `code/config.py` |
 | A Gemini model is not found | Pin one your key can use with `CAMPAIGN_AGENT_MODEL_SMALL` and `CAMPAIGN_AGENT_MODEL_LARGE` |
 | `FileNotFoundError` for a `.sqlite` or CSV file | Set `CAMPAIGN_AGENT_DATASET` to the kickoff `dataset/` folder |
 | `ffmpeg` not found | Install ffmpeg; it is only needed for video frames when a key is set |
