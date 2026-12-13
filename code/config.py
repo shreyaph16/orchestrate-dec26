@@ -12,12 +12,14 @@ from pathlib import Path
 
 api_key = ""
 
-ROOT = Path(__file__).resolve().parent.parent
-DATASET = ROOT / "dataset"
-CODE = ROOT / "code"
+CODE = Path(__file__).resolve().parent
+ROOT = CODE.parent
+# Defaults assume the repository layout (dataset/ and code/ side by side, output.csv at the root).
+# Override when the code is unpacked elsewhere.
+DATASET = Path(os.environ.get("CAMPAIGN_AGENT_DATASET", ROOT / "dataset")).resolve()
+OUTPUT_CSV = Path(os.environ.get("CAMPAIGN_AGENT_OUTPUT", ROOT / "output.csv")).resolve()
 CACHE_DIR = CODE / "cache"
 TRACE_DIR = CODE / "traces"
-OUTPUT_CSV = ROOT / "output.csv"
 
 # Two model tiers per provider: "small" for high-volume extraction and
 # classification, "large" for vision, judgment calls and plan writing.

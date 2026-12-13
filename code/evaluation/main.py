@@ -186,6 +186,10 @@ def main(argv=None):
     reqs = load_csv(config.DATASET / ("marketing_requests.csv" if args.run == "scored" else "sample_marketing_requests.csv"))
     rows = load_csv(out_csv)
     traces = {}
+    if not (run_dir / "traces.jsonl").exists() or not out_csv.exists():
+        hint = "python3 code/main.py" + (" --input sample" if args.run == "sample" else "")
+        print(f"No {args.run} run found ({run_dir / 'traces.jsonl'}). Run `{hint}` first.", file=sys.stderr)
+        return 1
     with open(run_dir / "traces.jsonl", encoding="utf-8") as f:
         for line in f:
             t = json.loads(line)
@@ -276,4 +280,4 @@ def write_usage_report(run_dir: Path):
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
