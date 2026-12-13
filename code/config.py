@@ -1,23 +1,29 @@
 """Runtime configuration for the campaign-planning agent.
 
-Put either an Anthropic API key or a Google Gemini API key in `api_key` below.
-The provider is detected from the key ("sk-ant-..." -> Anthropic, "AIza..." ->
-Gemini); set CAMPAIGN_AGENT_PROVIDER=anthropic|gemini to force one. Instead of
-editing this file you can set CAMPAIGN_AGENT_API_KEY, or the provider's usual
-variable (ANTHROPIC_API_KEY, GEMINI_API_KEY or GOOGLE_API_KEY).
-Never commit a real key: keep this value empty in version control.
+Put a Google Gemini API key or an Anthropic API key in `api_key` below.
+`provider` chooses the backend: "auto" (default) detects it from the key,
+"gemini" or "anthropic" forces it. See agent/backends/__init__.py for the
+exact rules. A key is only ever sent to Anthropic if it is an Anthropic key
+("sk-ant-...") or the provider is explicitly "anthropic".
+
+Instead of editing this file you can set CAMPAIGN_AGENT_API_KEY (and
+CAMPAIGN_AGENT_PROVIDER), or GEMINI_API_KEY / GOOGLE_API_KEY / ANTHROPIC_API_KEY.
+Never commit a real key: keep `api_key` empty in version control.
 """
 import os
 from pathlib import Path
 
 api_key = ""
+provider = "auto"  # "auto" | "gemini" | "anthropic"
 
-ROOT = Path(__file__).resolve().parent.parent
-DATASET = ROOT / "dataset"
-CODE = ROOT / "code"
+CODE = Path(__file__).resolve().parent
+ROOT = CODE.parent
+# Defaults assume the repository layout (dataset/ and code/ side by side, output.csv at the root).
+# Override when the code is unpacked elsewhere.
+DATASET = Path(os.environ.get("CAMPAIGN_AGENT_DATASET", ROOT / "dataset")).resolve()
+OUTPUT_CSV = Path(os.environ.get("CAMPAIGN_AGENT_OUTPUT", ROOT / "output.csv")).resolve()
 CACHE_DIR = CODE / "cache"
 TRACE_DIR = CODE / "traces"
-OUTPUT_CSV = ROOT / "output.csv"
 
 # Two model tiers per provider: "small" for high-volume extraction and
 # classification, "large" for vision, judgment calls and plan writing.
@@ -46,28 +52,6 @@ PRICING = {
     "gemini-2.5-flash": (0.30, 2.50, 0.03),
     "gemini-2.5-pro": (1.25, 10.00, 0.125),
 }
-
-
-def get_api_key() -> str:
-    for v in (api_key, os.environ.get("CAMPAIGN_AGENT_API_KEY"), os.environ.get("CAMPAIGN_AGENT_ANTHROPIC_API_KEY"),
-              os.environ.get("ANTHROPIC_API_KEY"), os.environ.get("GEMINI_API_KEY"), os.environ.get("GOOGLE_API_KEY")):
-        if v and v.strip():
-            return v.strip()
-    return ""
-
-
-def get_provider(key: str | None = None) -> str | None:
-    """'anthropic', 'gemini', or None when no key is configured."""
-    forced = os.environ.get("CAMPAIGN_AGENT_PROVIDER", "").strip().lower()
-    if forced in ("anthropic", "gemini"):
-        return forced
-    key = get_api_key() if key is None else key
-    if not key:
-        return None
-    if key.startswith("AIza") or (not key.startswith("sk-ant") and (os.environ.get("GEMINI_API_KEY") == key
-                                                                    or os.environ.get("GOOGLE_API_KEY") == key)):
-        return "gemini"
-    return "anthropic"
 
 
 def model_preferences(provider: str, tier: str) -> list[str]:

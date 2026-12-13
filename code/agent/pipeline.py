@@ -4,8 +4,6 @@ from __future__ import annotations
 import json
 from datetime import date
 
-import config
-
 from .allocator import allocate
 from .classify import Classifier
 from .comparisons import analyze_completed, test_feasibility

@@ -118,14 +118,43 @@ def build_spec(req: dict, llm: LLM) -> RequestSpec:
     extracted = None
     if llm.available():
         extracted = llm.json(purpose="parse_request", system=SPEC_SYSTEM, user=req["question"], schema=SPEC_SCHEMA)
+    rules = rule_extract(req["question"])
     if extracted is None:
-        extracted = rule_extract(req["question"])
+        extracted = rules
     else:
         spec.source = "llm"
+        extracted = _cross_check(extracted, rules, req["question"])
     for k, v in extracted.items():
         if hasattr(spec, k):
             setattr(spec, k, v)
     return spec
+
+
+# Mode-switching flags must be grounded in the question text: a model that
+# misreads a request must not flip the allocator into a different mode.
+_FLAG_EVIDENCE = {
+    "full_budget_alternatives": r"alternative|at most one|indivisible|no partial|all-or-nothing|full[- ]budget|only one (?:booking|reservation)",
+    "test_only_if_zero_count": r"count of zero|zero (?:settled|count)|only if .* zero",
+}
+
+
+def _cross_check(extracted: dict, rules: dict, question: str) -> dict:
+    out = dict(extracted)
+    for flag, pattern in _FLAG_EVIDENCE.items():
+        if out.get(flag) and not re.search(pattern, question, re.I):
+            out[flag] = False
+    # Numbers the model reports must appear in the question.
+    nums = {float(n.replace(",", "")) for n in re.findall(r"\d[\d,]*(?:\.\d+)?", question)}
+    for k in ("min_confirmed_outcomes", "test_media_per_arm_usd", "test_fixed_fees_usd"):
+        if out.get(k) is not None and float(out[k]) not in nums:
+            out[k] = rules.get(k)
+    out["shared_caps"] = [c for c in out.get("shared_caps") or [] if float(c["amount_usd"]) in nums] or rules["shared_caps"]
+    out["contribution_per_outcome"] = [c for c in out.get("contribution_per_outcome") or []
+                                       if float(c["usd"]) in nums] or rules["contribution_per_outcome"]
+    ids = set(re.findall(r"\b(?:ad|delivery)_\d+\b", question))
+    out["named_ad_ids"] = [a for a in out.get("named_ad_ids") or [] if a in ids]
+    out["reference_delivery_ids"] = [d for d in out.get("reference_delivery_ids") or [] if d in ids]
+    return out
 
 
 # ---------------- regex fallback ----------------

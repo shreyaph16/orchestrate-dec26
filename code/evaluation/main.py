@@ -23,6 +23,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
 import config  # noqa: E402
+from agent.backends import CredentialError  # noqa: E402
 from agent.llm import LLM, USAGE  # noqa: E402
 
 JUDGE_SCHEMA = {
@@ -186,13 +187,21 @@ def main(argv=None):
     reqs = load_csv(config.DATASET / ("marketing_requests.csv" if args.run == "scored" else "sample_marketing_requests.csv"))
     rows = load_csv(out_csv)
     traces = {}
+    if not (run_dir / "traces.jsonl").exists() or not out_csv.exists():
+        hint = "python3 code/main.py" + (" --input sample" if args.run == "sample" else "")
+        print(f"No {args.run} run found ({run_dir / 'traces.jsonl'}). Run `{hint}` first.", file=sys.stderr)
+        return 1
     with open(run_dir / "traces.jsonl", encoding="utf-8") as f:
         for line in f:
             t = json.loads(line)
             traces[t["case_id"]] = t
     golds = load_csv(config.DATASET / "sample_output.csv") if args.run == "sample" else {}
-    llm = LLM()
-    use_judge = llm.available() and not args.no_judge
+    try:
+        llm = LLM()
+    except CredentialError as e:
+        print(f"{e}\nRunning without the LLM judge.", file=sys.stderr)
+        llm = None
+    use_judge = llm is not None and llm.available() and not args.no_judge
     if use_judge and llm.preflight():
         print("model key did not work; running without the LLM judge", file=sys.stderr)
         use_judge = False
@@ -276,4 +285,4 @@ def write_usage_report(run_dir: Path):
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
