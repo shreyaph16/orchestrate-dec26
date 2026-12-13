@@ -172,7 +172,7 @@ def run_judge(llm, row, trace):
                             "media": facts.get("inspect_creative", {}).get("findings", {}).get("descriptions")},
                "plan": {k: row[k] for k in ("allocations_json", "creative_recommendations_json", "comparisons_json", "rationale")}}
     return llm.json(purpose="eval_judge", system=JUDGE_SYSTEM, user=json.dumps(payload, default=str),
-                    schema=JUDGE_SCHEMA, model=config.MODEL_SMALL, effort="medium")
+                    schema=JUDGE_SCHEMA, model="small", effort="medium")
 
 
 def main(argv=None):
@@ -193,6 +193,9 @@ def main(argv=None):
     golds = load_csv(config.DATASET / "sample_output.csv") if args.run == "sample" else {}
     llm = LLM()
     use_judge = llm.available() and not args.no_judge
+    if use_judge and llm.preflight():
+        print("model key did not work; running without the LLM judge", file=sys.stderr)
+        use_judge = False
 
     results = []
     for cid in sorted(reqs, key=lambda c: int(c.split("_")[1])):
@@ -255,7 +258,7 @@ def write_usage_report(run_dir: Path):
     tot = {"calls": 0, "input": 0, "output": 0, "cost": 0.0}
     for phase, data in (("agent", u.get("by_model", {})), ("evaluator", ev_usage["by_model"])):
         for model, m in data.items():
-            lines.append(f"| {phase} | Anthropic | {model} | {m['calls']} ({m['cached_hits']}) | {m['input']:,} | "
+            lines.append(f"| {phase} | {m.get('provider', 'Anthropic')} | {model} | {m['calls']} ({m['cached_hits']}) | {m['input']:,} | "
                          f"{m['output']:,} | {m['cache_read']:,} | {m['cost_usd']:.4f} |")
             tot["calls"] += m["calls"]; tot["input"] += m["input"]; tot["output"] += m["output"]; tot["cost"] += m["cost_usd"]
     if tot["calls"] == 0:

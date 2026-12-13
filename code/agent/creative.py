@@ -95,7 +95,7 @@ class CreativeInspector:
                 blocks.append(image_block(f))
         blocks.append({"type": "text", "text": "Describe this creative."})
         desc = self.llm.json(purpose="vision_describe", system=DESCRIBE_SYSTEM, user=blocks,
-                             schema=DESCRIBE_SCHEMA, model=config.MODEL_LARGE, effort="medium")
+                             schema=DESCRIBE_SCHEMA, model="large", effort="medium")
         if desc is None:
             return None
         desc["files"] = [str(f.relative_to(config.DATASET)) for f in files]
@@ -131,7 +131,7 @@ class CreativeInspector:
             self.unverified.append((ad_id, requirement))
             return True  # cannot verify without vision; flagged in the trace and the evaluator
         res = self.llm.json(
-            purpose="creative_requirement", system=REQ_SYSTEM, model=config.MODEL_LARGE, effort="medium",
+            purpose="creative_requirement", system=REQ_SYSTEM, model="large", effort="medium",
             user=json.dumps({"requirement": requirement, "copy": ad.get("ad_copy"), "cta": ad.get("cta"),
                              "media": desc}), schema=REQ_SCHEMA)
         if res is None or res["meets"] is None:

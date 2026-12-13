@@ -47,7 +47,17 @@ def main(argv=None):
     run_dir = config.TRACE_DIR / args.input
     run_dir.mkdir(parents=True, exist_ok=True)
     out_path = Path(args.out) if args.out else (config.OUTPUT_CSV if args.input == "scored" else run_dir / "output.csv")
-    print(f"model available: {llm.available()} | requests: {len(reqs)} | output: {out_path}", file=sys.stderr)
+    if llm.available():
+        problem = llm.preflight()
+        if problem:
+            print(f"The {llm.provider} API key in config.api_key (or the environment) did not work: {problem}",
+                  file=sys.stderr)
+            return 2
+        print(f"provider: {llm.provider} | small model: {llm.model_for('small')} | large model: {llm.model_for('large')}",
+              file=sys.stderr)
+    else:
+        print("no API key configured: model steps use deterministic fallbacks", file=sys.stderr)
+    print(f"requests: {len(reqs)} | output: {out_path}", file=sys.stderr)
 
     t0 = time.time()
 
@@ -82,4 +92,4 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

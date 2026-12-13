@@ -9,8 +9,11 @@ client's budget, eligibility, caps and secondary-metric limit. Unsupported money
 pip install -r code/requirements.txt
 ```
 
-Put an Anthropic API key in `api_key` in `code/config.py` (keep it out of git), or set
-`CAMPAIGN_AGENT_ANTHROPIC_API_KEY`. Without a key the agent still runs: the model steps fall back to
+Put an **Anthropic or Google Gemini** API key in `api_key` in `code/config.py` (keep it out of git),
+or set `CAMPAIGN_AGENT_API_KEY`. The provider is detected from the key (`sk-ant-…` → Anthropic,
+`AIza…` → Gemini); force it with `CAMPAIGN_AGENT_PROVIDER=anthropic|gemini`. Models per provider and tier
+are in `config.MODELS`; for Gemini the first listed model the key can access is used. Override a tier with
+`CAMPAIGN_AGENT_MODEL_SMALL` / `CAMPAIGN_AGENT_MODEL_LARGE`. A bad key stops the run before any case is processed. Without a key the agent still runs: the model steps fall back to
 deterministic rules and templates, and the evaluator flags what could not be checked (for example,
 creative requirements that need vision).
 

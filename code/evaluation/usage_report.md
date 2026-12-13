@@ -1,6 +1,6 @@
 # Token usage and cost
 
-Run: `scored` — 500 requests, 0.4s wall time.
+Run: `scored` — 500 requests, 0.5s wall time.
 Model calls available: False. Prices: USD per 1M tokens from `code/config.py`.
 
 | Phase | Provider | Model | Calls (cache hits) | Input tokens | Output tokens | Cache read | Cost (USD) |

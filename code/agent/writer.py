@@ -94,7 +94,7 @@ def write_prose(llm, spec, row, pairs, alloc, comps, feas, creative, ev):
     facts = fact_sheet(spec, row, pairs, alloc, comps, feas, creative, ev)
     out = None
     if llm.available():
-        out = llm.json(purpose="write_plan", system=WRITE_SYSTEM, model=config.MODEL_LARGE, effort="medium",
+        out = llm.json(purpose="write_plan", system=WRITE_SYSTEM, model="large", effort="medium",
                        user=json.dumps(facts, default=str), schema=WRITE_SCHEMA)
     src = "llm"
     if out is None:
