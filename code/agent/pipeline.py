@@ -258,5 +258,6 @@ def failed_plan(req: dict, error: str) -> tuple[dict, dict]:
 def _serialize(row: dict) -> dict:
     out = {}
     for k, v in row.items():
-        out[k] = json.dumps(v, ensure_ascii=False) if k.endswith("_json") else v
+        # compact, single-line JSON, as in the output contract's sample
+        out[k] = json.dumps(v, ensure_ascii=False, separators=(",", ":")) if k.endswith("_json") else v
     return out
