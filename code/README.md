@@ -9,7 +9,8 @@ evaluator reviews every plan for evidence, reasoning and decision.
 ### 1. Requirements
 
 - Python 3.10 or newer
-- `ffmpeg` and `ffprobe` on the PATH (used to sample video frames for creative inspection)
+- `ffmpeg` for sampling video frames. If it is not on the PATH, the copy bundled with the
+  `imageio-ffmpeg` package (installed by `requirements.txt`) is used. `ffprobe` is not needed.
 - The kickoff `dataset/` folder, unchanged
 
 Place this `code/` folder next to `dataset/`, as in the challenge repository:
@@ -21,8 +22,11 @@ Place this `code/` folder next to `dataset/`, as in the challenge repository:
 └── output.csv      written by the run
 ```
 
-If the folders are laid out differently, set `CAMPAIGN_AGENT_DATASET=/path/to/dataset`, and optionally
-`CAMPAIGN_AGENT_OUTPUT=/path/to/output.csv`.
+The run can start from any working directory. It looks for the kickoff files in `dataset/` next to
+the repository, next to `code/` or in the current directory. If the folders are laid out differently,
+set `CAMPAIGN_AGENT_DATASET=/path/to/dataset`, and optionally `CAMPAIGN_AGENT_OUTPUT=/path/to/output.csv`.
+A missing folder or file stops the run with a message listing where it looked, before anything is
+written.
 
 ### 2. Install
 
@@ -82,6 +86,13 @@ To check the handling of 429, 503, quota and timeout errors, with simulated fail
 python3 code/tests/test_rate_limits.py
 ```
 
+To check answer validation, combined calls, checkpoint resume (after Ctrl+C and after a pause), a
+missing ffmpeg, missing media files and a missing dataset:
+
+```bash
+python3 code/tests/test_resilience.py
+```
+
 ### 4. Reproduce `output.csv` (the 500 scored requests)
 
 ```bash
@@ -90,7 +101,24 @@ python3 code/main.py
 
 This writes `output.csv` at the repository root, one row per `case_id`, with the exact header from
 `dataset/output.csv`. Per-case traces go to `code/traces/scored/traces.jsonl` and run usage to
-`code/traces/scored/usage.json`. Use `--workers N` to set parallel requests (default 4).
+`code/traces/scored/usage.json`.
+
+| Option | Default | Effect |
+|---|---|---|
+| `--batch-size N` | 12 | Requests processed and checkpointed together |
+| `--workers N` | 4 | Requests prepared in parallel within a batch |
+| `--fresh` | off | Ignore the checkpoint and run every request again |
+| `--cases a,b` / `--limit N` | all | Run only some requests (the output then has only those rows) |
+
+**Resuming.** Each finished request is saved to `code/traces/<run>/checkpoint.jsonl` as soon as its
+batch is done. If a run stops (Ctrl+C, a crash, or a provider that stays rate limited), run the same
+command again: finished requests are not run again, and saved model answers are reused. A saved
+request is reused only if the request, the agent's code and the mode (with or without a key) are
+unchanged. `output.csv` is still written with every row when a run stops early. Requests that were
+not finished get a rules-only plan marked provisional, and the next run redoes them.
+
+Exit codes: `0` done; `2` key, dataset or startup problem (nothing written); `3` paused because no
+model could answer (output written, provisional rows remain, run again later); `130` interrupted.
 
 ### 5. Evaluate the run
 
@@ -119,7 +147,34 @@ python3 code/evaluation/main.py --run sample
 
 This runs the 37 sample requests and compares them with `dataset/sample_output.csv`: allocations,
 unallocated budget, decision metrics, evidence citations and comparisons. The report goes to
-`code/evaluation/evaluation_sample.md`, and its usage to `code/evaluation/usage_report_sample.md`. To run a few cases only, add `--cases case_01,case_02`. This replaces the previous run's files in `code/traces/<run>/`.
+`code/evaluation/evaluation_sample.md`, and its usage to `code/evaluation/usage_report_sample.md`. To run a few cases only, add `--cases case_01,case_02`.
+
+### Fewer model calls
+
+Model steps are combined, and every answer is checked before it is used:
+
+| Step | Calls |
+|---|---|
+| Reading requests | One warm-up pass over all distinct request texts, 8 per call |
+| Classifying record notes | One warm-up pass over every distinct note the requests can reach, 25 per call |
+| Placement requirements | One call per request for all its (ad, requirement) pairs |
+| Describing an ad's images or video | One call per media set, saved for every later run |
+| Writing plans | 3 plans per call |
+
+Measured on the 37 samples with a stand-in client: 22 model calls for 86 model steps. A full scored
+run needs a few hundred calls rather than about 1,400.
+
+**Caching.** Each item's answer is saved on its own (`code/cache/items/`), keyed by the prompt, the
+schema and the item, so the same input in another batch, alone, or in a later run makes no call.
+
+**Validation.** Every answer is parsed and checked against its JSON schema before it is used or
+saved. Small slips are normalized: code fences, unknown keys, numbers or true/false sent as text, an
+enum value in the wrong letter case. An answer that is still wrong is not saved, and the next model
+is asked. In a combined answer, items that are missing or invalid are asked again one by one.
+
+**Code does the arithmetic.** Allocations, metrics, caps, secondary-limit checks, test costs and
+dates are computed in Python and checked by the validator. Models only read text, look at media and
+write prose, and code fills every number in the prose fields.
 
 ### Rate limits (429), overload (503) and quotas
 
@@ -129,43 +184,44 @@ The run prints both lists at startup, for example:
 ```text
 small models: gemini-3.8-flash → gemini-3-flash-preview → gemini-2.5-flash → gemini-2.5-flash-lite → claude-haiku-5-5
 large models: gemini-3.1-pro-preview → gemini-3.8-flash → gemini-2.5-pro → gemini-2.5-flash → claude-opus-5-5
+pacing: gemini 10/min per model | waits at most 300s per call before pausing
 ```
 
-- Each model has its own rate limits, so the list adds capacity. Calls go to the first model that is
-  not resting.
-- **429 (rate limited):** that model rests for the delay the provider asks for (Google sends one), and
-  the next model answers the call at once.
-- **503 or 529 (overloaded), server errors and timeouts:** the model rests for 5 seconds, doubling on
-  repeated failures up to 2 minutes, and the next model answers.
-- **Daily quota or spend limit used up:** the model is dropped for the rest of the run.
-- The agent only waits when every model in the list is resting, and for at most 5 minutes per call
-  (`CAMPAIGN_AGENT_MAX_WAIT`, in seconds).
-- After that, or when every model is out of quota, only that step (reading the request, classifying
-  a note, inspecting an ad, or writing the plan) uses the deterministic rules. The plan itself is still
-  computed and validated. A request is never dropped because of a rate limit.
+- **Pacing:** each model gets at most 10 requests a minute on Gemini, or 50 on Anthropic. This avoids
+  bursts that trigger 429s. After a 429, that model's pace halves until its calls succeed again. Set
+  `CAMPAIGN_AGENT_RPM` to change the pace (`0` turns pacing off, for example on a paid key).
+- **429 (rate limited):** the model rests for the delay the provider asks for (Google sends one), and
+  the next model answers at once. Repeated 429s back off exponentially: 10s, 20s, 40s, up to 2 min.
+- **503 or 529 (overloaded), server errors and timeouts:** the model rests for 5s, then 10s, 20s, up
+  to 2 min, with jitter, and the next model answers.
+- **Quota used up:** the first report rests the model for 15 minutes. A second report drops it for the
+  run, so one misread per-minute limit cannot remove a model.
+- **When no model can answer:** if every model stays unavailable for longer than 5 minutes
+  (`CAMPAIGN_AGENT_MAX_WAIT`), or every model is out, the run **pauses** instead of waiting for hours
+  or filling hundreds of steps with rules:
+  - finished requests stay in the checkpoint;
+  - unfinished requests get provisional rules-only plans, so `output.csv` is complete;
+  - the run exits with code 3.
+  Run the same command later to continue.
 - The lists set the quality floor. Plan writing and ad inspection only use the `large` list, which
   has no lite models.
-- If the main key does not work, the run stops before writing anything. It also stops if every model
-  is already out of quota at startup. A backup key that does not work is dropped with a notice, and
-  the run continues on the main key.
+- If the main key does not work, or every model already reports its quota used up, the run stops at
+  startup before writing anything. A backup key that does not work is dropped with a notice.
 
-While it runs, the agent prints a `[models]` line when a model rests, switches or runs out of quota.
-Every 25 requests it prints a `progress:` line. At the end it says how many requests had a step
-answered by the rules. Fallback answers are not saved, so **running the same command again** later
-only calls a model for those steps. Every other answer comes from the cache.
+While it runs, the agent prints a `warm-up:` line for each warm-up pass, and a `progress:` line after
+each batch. It prints a `[models]` line when a model rests, switches, runs out of quota or gives an
+invalid answer. The final line counts final and provisional plans.
 
-Each case's trace (`code/traces/<run>/traces.jsonl`, field `model_calls`) records which model, or the
-rules, answered each step. `usage_report.md` lists failovers per model and fallbacks per step, and
-`evaluation.md` counts the requests that had a fallback.
-
-On a free Gemini tier, a full run of 500 requests can take hours or hit the daily cap. A backup key
-for the other provider, or a paid key, avoids that.
+Each case's trace (`code/traces/<run>/traces.jsonl`, field `model_calls`) records whether each step
+was answered by a model, a saved answer, or the rules, and why. `usage_report.md` lists failovers per
+model, invalid answers and fallbacks per step, summed over resumed sessions. `evaluation.md` counts
+the requests that had a fallback.
 
 ### Reproducibility, cost and time
 
-- **Caching:** every model response is cached under `code/cache/`, keyed by the exact request. Rerunning
-  with the cache present is deterministic and makes no new paid calls. Delete `code/cache/` to force
-  fresh calls.
+- **Caching:** every validated model answer is saved under `code/cache/`: whole calls in `llm/`, single
+  items in `items/`, and media descriptions in `vision/`. Rerunning with the cache present is
+  deterministic and makes no new paid calls. Delete `code/cache/` to force fresh calls.
 - **Determinism:** allocations, metrics, caps and limit checks are computed by code. With the same
   cache, they do not change between runs. Without a cache, wording may vary between model calls, but
   the validator applies the same budget, cap and limit checks to every plan.
@@ -183,8 +239,10 @@ for the other provider, or a paid key, avoids that.
 | Many `[models] … rate limited (429)` lines | Expected on low quotas: the next model answers. Lower `--workers`, add `backup_api_key`, or rerun later to fill in fallback steps |
 | `no small/large model can answer (… quota used up)` at startup | Daily quota is spent: wait for the reset, add `backup_api_key` for the other provider, or use a paid key |
 | `backup key … ignored` | The backup key must be for the other provider, and a main key must be set |
-| `FileNotFoundError` for a `.sqlite` or CSV file | Set `CAMPAIGN_AGENT_DATASET` to the kickoff `dataset/` folder |
-| `ffmpeg` not found | Install ffmpeg; it is only needed for video frames when a key is set |
+| `Kickoff dataset not found: …` | Put `dataset/` next to `code/`, or set `CAMPAIGN_AGENT_DATASET` to it. The message lists where it looked |
+| Videos not described | Install ffmpeg, or `pip install imageio-ffmpeg`. Without either, video requirement checks are marked unverified |
+| `pausing model calls: …` and exit code 3 | The provider stayed unavailable. Run the same command later; finished requests are kept |
+| A run was stopped with Ctrl+C | Run the same command again; it resumes from the checkpoint. Add `--fresh` to start over |
 | Evaluator says `traces.jsonl` is missing | Run `python3 code/main.py` (or `--input sample`) first |
 
 ## How it works

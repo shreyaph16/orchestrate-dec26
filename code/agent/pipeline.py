@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import json
+import traceback
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
 from datetime import date
 
 from .allocator import allocate
@@ -11,9 +14,9 @@ from .creative import CreativeInspector
 from .data import DataStore
 from .llm import LLM
 from .metrics import compute_pairs
-from .spec import build_spec
+from .spec import build_spec, prime_specs
 from .validator import validate
-from .writer import write_prose
+from .writer import fact_sheet, finish_prose, write_many, write_prose
 
 UNITS = {"cost_per_outcome": "USD", "max_confirmed_outcomes": "count", "net_value": "USD"}
 
@@ -24,6 +27,23 @@ def _num(x):
     return int(x) if float(x).is_integer() else round(float(x), 2)
 
 
+@dataclass
+class Prepared:
+    """Everything computed for one request before its prose is written."""
+    req: dict
+    spec: object
+    ev: object
+    pairs: list
+    alloc: object
+    comps: list
+    feas: dict
+    creative: dict
+    row: dict
+    trace: dict
+    facts: dict
+    events: list = field(default_factory=list)
+
+
 class Agent:
     def __init__(self, store: DataStore | None = None, llm: LLM | None = None):
         self.store = store or DataStore()
@@ -31,7 +51,27 @@ class Agent:
         self.clf = Classifier(self.llm)
         self.creative = CreativeInspector(self.llm, self.store)
 
+    # ---------------- warm-up: combined calls for the whole run ----------------
+    def prime(self, reqs: list[dict], workers: int = 1, say=None) -> dict:
+        """Read every request and classify every reachable note in combined calls before the
+        per-request work, so those steps are cache hits later. Returns counts for the progress line."""
+        if not self.llm.available() or not reqs:
+            return {}
+        out = {"questions": prime_specs(self.llm, reqs, workers=workers)}
+        if say:
+            say(f"warm-up: read {out['questions']} distinct request texts")
+        out["notes"] = self.clf.prime(self.store, [r["case_id"] for r in reqs], workers=workers)
+        if say:
+            say(f"warm-up: classified {out['notes']} distinct record notes")
+        return out
+
+    # ---------------- one request ----------------
     def run(self, req: dict) -> tuple[dict, dict]:
+        p = self.prepare(req)
+        prose, src = write_prose(self.llm, p.spec, p.row, p.pairs, p.alloc, p.comps, p.feas, p.creative, p.ev)
+        return self.finish(p, prose=prose, src=src)
+
+    def prepare(self, req: dict) -> Prepared:
         trace = {"case_id": req["case_id"], "steps": []}
         step = lambda name, **kw: trace["steps"].append({"step": name, **kw})
 
@@ -44,6 +84,7 @@ class Agent:
              after_cutoff=[o["report_id"] for o in ev.outcomes + ev.secondaries if o["status"] == "future"])
 
         pairs = compute_pairs(ev, spec, self.clf)
+        self.creative.prime_requirements(ev, self.clf)
         alloc = allocate(ev, spec, pairs, self.clf, creative_ok=self.creative.meets_requirement)
         step("compute_metrics", pairs=[p.__dict__ for p in pairs])
         step("allocate", mode=alloc.mode, allocations=[a.__dict__ for a in alloc.allocations],
@@ -62,14 +103,68 @@ class Agent:
         step("inspect_creative", findings=creative)
 
         row = self._assemble(spec, ev, pairs, alloc, comps, feas, creative)
-        prose, prose_src = write_prose(self.llm, spec, row, pairs, alloc, comps, feas, creative, ev)
-        row.update(prose)
-        step("write", source=prose_src)
+        facts = fact_sheet(spec, row, pairs, alloc, comps, feas, creative, ev)
+        return Prepared(req, spec, ev, pairs, alloc, comps, feas, creative, row, trace, facts)
 
-        issues = validate(row, spec, ev, alloc, pairs)
-        step("validate", issues=issues)
-        trace["issues"] = issues
-        return _serialize(row), trace
+    def finish(self, p: Prepared, out=None, prose=None, src=None) -> tuple[dict, dict]:
+        """Merge the written prose (or the template) into the row, validate, and serialize."""
+        if prose is None:
+            prose, src = finish_prose(out, p.spec, p.row, p.alloc, p.comps, p.feas, p.creative)
+        p.row.update(prose)
+        p.trace["steps"].append({"step": "write", "source": src})
+        issues = validate(p.row, p.spec, p.ev, p.alloc, p.pairs)
+        p.trace["steps"].append({"step": "validate", "issues": issues})
+        p.trace["issues"] = issues
+        return _serialize(p.row), p.trace
+
+    # ---------------- a batch of requests ----------------
+    def run_batch(self, reqs: list[dict], workers: int = 1) -> list[tuple[dict, dict]]:
+        """Prepare the requests in parallel, write their plans in combined calls, then finish each.
+        A request that fails still yields a valid plan with its budget unallocated."""
+        def prep(req):
+            self.llm.begin_case()
+            try:
+                p = self.prepare(req)
+                p.events = self.llm.case_events()
+                return p
+            except Exception:
+                return (req, traceback.format_exc(), self.llm.case_events())
+
+        if workers > 1 and len(reqs) > 1:
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                prepared = list(pool.map(prep, reqs))
+        else:
+            prepared = [prep(r) for r in reqs]
+
+        ok = {i: p for i, p in enumerate(prepared) if isinstance(p, Prepared)}
+        meta: dict = {}
+        self.llm.begin_case()
+        outs = write_many(self.llm, {str(i): p.facts for i, p in ok.items()}, workers=workers, meta=meta)
+        batch_events = self.llm.case_events()
+
+        results = []
+        for i, p in enumerate(prepared):
+            if not isinstance(p, Prepared):
+                req, err, events = p
+                row, trace = failed_plan(req, err)
+                trace["model_calls"] = events
+                results.append((row, trace))
+                continue
+            out = outs.get(str(i))
+            row, trace = self.finish(p, out=out)
+            events = list(p.events)
+            if out is not None:
+                m = meta.get(str(i), {})
+                events.append({"purpose": "write_plan", "source": m.get("source", "model"), "model": m.get("model")})
+            elif self.llm.available():
+                why = (f"run paused: {self.llm.paused}" if self.llm.paused else
+                       next((e.get("reason") for e in reversed(batch_events) if e.get("source") == "rules"),
+                            "no model returned a valid plan"))
+                events.append({"purpose": "write_plan", "source": "rules", "reason": why,
+                               **({"retry": True} if self.llm.paused else {})})
+            trace["model_calls"] = events
+            results.append((row, trace))
+        return results
 
     # ------------------------------------------------------------------
     def _assemble(self, spec, ev, pairs, alloc, comps, feas, creative):
@@ -149,6 +244,15 @@ class Agent:
                 "unallocated_budget_usd": _num(alloc.unallocated), "decision_metrics_json": metrics,
                 "creative_recommendations_json": [], "comparisons_json": [], "evidence_refs_json": uniq,
                 "rationale": ""}
+
+
+def failed_plan(req: dict, error: str) -> tuple[dict, dict]:
+    """A valid, empty plan for a request the agent could not process."""
+    from .validator import OUTPUT_COLUMNS
+    row = {c: "[]" for c in OUTPUT_COLUMNS if c.endswith("_json")}
+    row.update(case_id=req["case_id"], unallocated_budget_usd=float(req["budget_usd"]),
+               rationale="No plan: the agent failed on this request. Budget left unallocated.")
+    return row, {"case_id": req["case_id"], "error": error, "steps": [], "issues": []}
 
 
 def _serialize(row: dict) -> dict:

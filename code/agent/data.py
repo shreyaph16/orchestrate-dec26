@@ -32,7 +32,10 @@ TABLES = {
 
 
 def _rows(path: Path, table: str) -> list[dict[str, Any]]:
-    con = sqlite3.connect(path)
+    if not path.is_file():  # sqlite3.connect would silently create an empty file instead
+        raise FileNotFoundError(f"{path.name} not found in {path.parent}. "
+                                "Set CAMPAIGN_AGENT_DATASET to the kickoff dataset/ folder.")
+    con = sqlite3.connect(str(path))
     con.row_factory = sqlite3.Row
     try:
         return [dict(r) for r in con.execute(f"SELECT * FROM {table}")]
@@ -99,14 +102,22 @@ class DataStore:
 
     # ---------- requests and briefs ----------
     def load_requests(self, filename: str) -> list[dict]:
-        with open(self.dataset / filename, newline="", encoding="utf-8") as f:
+        path = self.dataset / filename
+        if not path.is_file():
+            raise FileNotFoundError(f"{filename} not found in {self.dataset}. "
+                                    "Set CAMPAIGN_AGENT_DATASET to the kickoff dataset/ folder.")
+        with open(path, newline="", encoding="utf-8-sig") as f:
             return list(csv.DictReader(f))
 
     @lru_cache(maxsize=64)
     def brief(self, campaign_id: str) -> str | None:
         d = self.dataset / "campaign_briefs"
+        if not d.is_dir():
+            return None
         for p in sorted(d.iterdir()):
-            text = p.read_text(encoding="utf-8")
+            if not p.is_file():
+                continue
+            text = p.read_text(encoding="utf-8", errors="replace")
             if f"`{campaign_id}`" in text:
                 return text
         return None

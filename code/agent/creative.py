@@ -8,8 +8,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
+import shutil
 import subprocess
 import tempfile
+from functools import lru_cache
 from pathlib import Path
 
 import config
@@ -53,6 +56,28 @@ REQ_SYSTEM = (
 )
 
 
+@lru_cache(maxsize=1)
+def ffmpeg_exe() -> str | None:
+    """ffmpeg on the PATH, else the copy bundled with the imageio-ffmpeg package, else None.
+    Without it, videos are not sampled (their requirement checks are marked unverified)."""
+    exe = shutil.which("ffmpeg")
+    if exe:
+        return exe
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        return None
+
+
+def video_duration(exe: str, video: Path) -> float:
+    """Duration in seconds from ffmpeg's own header output (no ffprobe needed)."""
+    r = subprocess.run([exe, "-hide_banner", "-i", str(video)], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
+    m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", r.stderr)
+    return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3)) if m else 0.0
+
+
 def _fmt(ms: float) -> str:
     s = int(round(ms / 1000))
     return f"{s // 60:02d}:{s % 60:02d}"
@@ -65,10 +90,12 @@ class CreativeInspector:
         self.cache = config.CACHE_DIR / "vision"
         self.cache.mkdir(parents=True, exist_ok=True)
         self.unverified: list = []
+        self.missing_media: set[str] = set()
+        self.missing_tools: set[str] = set()
 
     # ---------------- media description ----------------
     def media_files(self, ad: dict) -> list[Path]:
-        paths = [p.strip() for p in (ad.get("media_path") or "").splitlines() if p.strip()]
+        paths = [p.strip().replace("\\", "/") for p in (ad.get("media_path") or "").splitlines() if p.strip()]
         return [config.DATASET / p for p in paths]
 
     def describe_ad(self, ad_id: str) -> dict | None:
@@ -81,9 +108,16 @@ class CreativeInspector:
         key = hashlib.sha256("\n".join(str(f.relative_to(config.DATASET)) for f in files).encode()).hexdigest()[:20]
         path = self.cache / f"{key}.json"
         if path.exists():
-            return json.loads(path.read_text())
+            return json.loads(path.read_text(encoding="utf-8"))
         if not self.llm.available():
             return None
+        present = [f for f in files if f.is_file()]
+        if not present:
+            self.missing_media.update(str(f) for f in files)
+            return None
+        if len(present) < len(files):
+            self.missing_media.update(str(f) for f in files if not f.is_file())
+        files = present
         blocks = []
         for i, f in enumerate(files, 1):
             if f.suffix.lower() == ".mp4":
@@ -93,18 +127,25 @@ class CreativeInspector:
             else:
                 blocks.append({"type": "text", "text": f"Frame {i}"})
                 blocks.append(image_block(f))
+        if not any(b["type"] == "image" for b in blocks):
+            return None  # nothing to look at (no frames could be extracted); requirement checks stay unverified
         blocks.append({"type": "text", "text": "Describe this creative."})
         desc = self.llm.json(purpose="vision_describe", system=DESCRIBE_SYSTEM, user=blocks,
                              schema=DESCRIBE_SCHEMA, model="large", effort="medium")
         if desc is None:
             return None
         desc["files"] = [str(f.relative_to(config.DATASET)) for f in files]
-        path.write_text(json.dumps(desc, indent=1))
+        path.write_text(json.dumps(desc, indent=1), encoding="utf-8")
         return desc
 
     def _frames(self, video: Path, ad_id: str):
-        dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
-                                    str(video)], capture_output=True, text=True).stdout.strip() or 0)
+        exe = ffmpeg_exe()
+        if exe is None:
+            self.missing_tools.add("ffmpeg")
+            return []
+        dur = video_duration(exe, video)
+        if dur <= 0:
+            return []
         step = max(1.0, dur / 30)
         times = {round(t * step, 2) for t in range(int(dur / step) + 1)}
         # add segment boundaries reported for deliveries of this ad
@@ -117,23 +158,48 @@ class CreativeInspector:
         out = []
         for t in sorted(x for x in times if x < dur):
             fp = tmp / f"{t:07.2f}.jpg"
-            subprocess.run(["ffmpeg", "-v", "error", "-ss", str(t), "-i", str(video), "-frames:v", "1",
-                            "-vf", "scale=512:-2", "-q:v", "4", str(fp)], check=False)
+            subprocess.run([exe, "-v", "error", "-ss", str(t), "-i", str(video), "-frames:v", "1",
+                            "-vf", "scale=512:-2", "-q:v", "4", "-y", str(fp)], check=False, capture_output=True)
             if fp.exists():
                 out.append((_fmt(t * 1000), fp))
         return out
 
     # ---------------- placement requirement ----------------
-    def meets_requirement(self, ad_id: str, requirement: str) -> bool:
+    def _requirement_item(self, ad_id: str, requirement: str):
         ad = self.store.ads.get(ad_id, {})
         desc = self.describe_ad(ad_id)
         if desc is None:
+            return None
+        return {"requirement": requirement, "copy": ad.get("ad_copy"), "cta": ad.get("cta"), "media": desc}
+
+    def prime_requirements(self, ev, clf) -> int:
+        """Check every (ad, placement requirement) pair of a case in one combined call, so the
+        allocator's per-pair checks are cache hits."""
+        if not self.llm.available():
+            return 0
+        items = {}
+        for lim in ev.limits:
+            if lim.get("status") != "visible" or not lim.get("reason") or lim.get("ad_id") not in ev.ads:
+                continue
+            req = clf.limit(lim["reason"]).get("creative_requirement")
+            if req:
+                item = self._requirement_item(lim["ad_id"], req)
+                if item is not None:
+                    items[f"r{len(items)}"] = item
+        if not items:
+            return 0
+        return len(self.llm.json_batch(purpose="creative_requirement", system=REQ_SYSTEM, items=items,
+                                       item_schema=REQ_SCHEMA, model="large", effort="medium", batch_size=5,
+                                       max_tokens_per_item=600))
+
+    def meets_requirement(self, ad_id: str, requirement: str) -> bool:
+        item = self._requirement_item(ad_id, requirement)
+        if item is None:
             self.unverified.append((ad_id, requirement))
             return True  # cannot verify without vision; flagged in the trace and the evaluator
-        res = self.llm.json(
-            purpose="creative_requirement", system=REQ_SYSTEM, model="large", effort="medium",
-            user=json.dumps({"requirement": requirement, "copy": ad.get("ad_copy"), "cta": ad.get("cta"),
-                             "media": desc}), schema=REQ_SCHEMA)
+        res = self.llm.json_batch(purpose="creative_requirement", system=REQ_SYSTEM, items={"r": item},
+                                  item_schema=REQ_SCHEMA, model="large", effort="medium",
+                                  max_tokens_per_item=600).get("r")
         if res is None or res["meets"] is None:
             self.unverified.append((ad_id, requirement))
             return True

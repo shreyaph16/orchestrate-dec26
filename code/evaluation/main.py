@@ -46,7 +46,9 @@ JUDGE_SYSTEM = (
 
 
 def load_csv(path):
-    with open(path, newline="", encoding="utf-8") as f:
+    if not Path(path).is_file():
+        return {}
+    with open(path, newline="", encoding="utf-8-sig") as f:
         return {r["case_id"]: r for r in csv.DictReader(f)}
 
 
@@ -182,6 +184,10 @@ def main(argv=None):
     ap.add_argument("--no-judge", action="store_true")
     args = ap.parse_args(argv)
 
+    problem = config.check_dataset()
+    if problem:
+        print(problem, file=sys.stderr)
+        return 2
     run_dir = config.TRACE_DIR / args.run
     out_csv = config.OUTPUT_CSV if args.run == "scored" else run_dir / "output.csv"
     reqs = load_csv(config.DATASET / ("marketing_requests.csv" if args.run == "scored" else "sample_marketing_requests.csv"))
@@ -217,9 +223,10 @@ def main(argv=None):
         results.append((cid, v, checks, gs))
 
     # header checks on the whole file
-    with open(out_csv, encoding="utf-8") as f:
+    with open(out_csv, encoding="utf-8-sig") as f:
         header = f.readline().strip()
-    expected = (config.DATASET / "output.csv").read_text().strip().splitlines()[0]
+    contract = config.DATASET / "output.csv"
+    expected = contract.read_text(encoding="utf-8-sig").strip().splitlines()[0] if contract.is_file() else header
 
     lines = [f"# Evaluation ({args.run} run)", ""]
     counts = {k: sum(1 for r in results if r[1] == k) for k in ("PASS", "PARTIAL", "FAIL")}
@@ -260,10 +267,14 @@ def main(argv=None):
 
 
 def write_usage_report(run_dir: Path):
-    u = json.loads((run_dir / "usage.json").read_text())
+    path = run_dir / "usage.json"
+    u = (json.loads(path.read_text(encoding="utf-8")) if path.is_file() else
+         {"requests": 0, "seconds": 0, "model_available": False})
     ev_usage = USAGE.to_dict()
     n = u["requests"] or 1
-    lines = ["# Token usage and cost", "", f"Run: `{run_dir.name}` — {u['requests']} requests, {u['seconds']}s wall time.",
+    sessions = u.get("sessions", 1)
+    lines = ["# Token usage and cost", "", f"Run: `{run_dir.name}` — {u['requests']} requests, {u['seconds']}s wall time"
+             + (f" over {sessions} sessions (resumed from the checkpoint)." if sessions > 1 else "."),
              f"Model calls available: {u['model_available']}. Prices: USD per 1M tokens from `code/config.py`.", "",
              "| Phase | Provider | Model | Calls (cache hits) | Input tokens | Output tokens | Cache read | Cost (USD) |",
              "|---|---|---|---|---|---|---|---|"]

@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import re
 
+import config
+
 from .llm import LLM
 
 OUTCOME_SCHEMA = {
@@ -91,14 +93,49 @@ class Classifier:
             return self.memo[key]
         res = None
         if text and self.llm.available():
-            res = self.llm.json(purpose=f"classify_{kind}", system=system, user=text, schema=schema)
+            # usually a cache hit: prime() classifies every note of the run in combined calls first
+            res = self.llm.json_batch(purpose=f"classify_{kind}", system=system, items={"t": text},
+                                      item_schema=schema, max_tokens_per_item=400).get("t")
         if res is None:
             res = fallback(text or "")
             res["source"] = "rules"
         else:
-            res["source"] = "llm"
+            res = {**res, "source": "llm"}
         self.memo[key] = res
         return res
+
+    KINDS = {"outcome": ("OUTCOME_SYSTEM", "OUTCOME_SCHEMA"), "limit": ("LIMIT_SYSTEM", "LIMIT_SCHEMA"),
+             "ab": ("AB_SYSTEM", "AB_SCHEMA")}
+
+    def prime(self, store, case_ids, workers: int = 1) -> int:
+        """Classify every distinct note the given cases can reach, config.CLASSIFY_BATCH notes per call.
+        Later per-note lookups are cache hits. Returns the number of notes answered."""
+        if not self.llm.available():
+            return 0
+        texts = {"outcome": set(), "limit": set(), "ab": set()}
+        comparisons = set()
+        for cid in case_ids:
+            for sc in store.scopes_by_case.get(cid, []):
+                sid = sc["scope_id"]
+                texts["limit"].update(r["reason"] for r in store.limits_by_scope.get(sid, []) if r.get("reason"))
+                for d in store.deliveries_by_scope.get(sid, []):
+                    did = d["delivery_id"]
+                    texts["outcome"].update(r["measurement_definition"] for r in store.outcomes_by_delivery.get(did, [])
+                                            if r.get("measurement_definition"))
+                    for a in store.ab_by_delivery.get(did, []):
+                        comparisons.add(a["comparison_id"])
+        for comp in comparisons:
+            texts["ab"].update(a["assignment_method"] for a in store.ab_by_comparison.get(comp, []) if a.get("assignment_method"))
+        g = globals()
+        answered = 0
+        for kind, found in texts.items():
+            system, schema = (g[n] for n in self.KINDS[kind])
+            found = sorted(found)
+            got = self.llm.json_batch(purpose=f"classify_{kind}", system=system,
+                                      items={f"n{i}": t for i, t in enumerate(found)}, item_schema=schema,
+                                      batch_size=config.CLASSIFY_BATCH, max_tokens_per_item=300, workers=workers)
+            answered += len(got)
+        return answered
 
     def outcome(self, text: str | None) -> dict:
         if not text:

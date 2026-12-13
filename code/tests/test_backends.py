@@ -123,8 +123,16 @@ class _FakeModels:
         class Usage:
             prompt_token_count, candidates_token_count, thoughts_token_count, cached_content_token_count = 100, 20, 5, 0
 
+        schema = config.response_schema
+        sd = schema if isinstance(schema, dict) else schema.model_dump(exclude_none=True)
+        answer = _fake_value(sd)
+        if "results" in (sd.get("properties") or {}):  # a combined call: one result per item, like a model
+            item_schema = sd["properties"]["results"]["items"]["properties"]["result"]
+            items = json.loads(contents[0].parts[0].text)["items"]
+            answer = {"results": [{"id": it["id"], "result": _fake_value(item_schema)} for it in items]}
+
         class Resp:
-            text = json.dumps(_fake_value(config.response_schema))
+            text = json.dumps(answer)
             usage_metadata = Usage()
         return Resp()
 
@@ -157,6 +165,7 @@ def test_gemini_end_to_end():
         os.environ["ANTHROPIC_API_KEY"] = ANTHROPIC_KEY  # stray shell key must not win
         config.api_key, config.provider = GEMINI_KEY, "auto"
         config.CACHE_DIR, config.TRACE_DIR = tmp / "cache", tmp / "traces"
+        saved_rpm, config.RPM_PER_MODEL = config.RPM_PER_MODEL, {}  # the stand-in has no rate limit
         rc = agent_main.main(["--input", "sample", "--cases", "case_01,case_32,case_34", "--workers", "1",
                               "--out", str(tmp / "out.csv")])
         assert rc in (None, 0), f"run exited {rc}"
@@ -170,6 +179,7 @@ def test_gemini_end_to_end():
               f"Anthropic never constructed; 3 plans written")
     finally:
         genai.Client, anthropic.Anthropic, config.api_key, config.provider, config.CACHE_DIR, config.TRACE_DIR, env = saved
+        config.RPM_PER_MODEL = saved_rpm
         for k, v in env.items():
             if v is None:
                 os.environ.pop(k, None)

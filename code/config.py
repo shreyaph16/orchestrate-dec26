@@ -26,14 +26,83 @@ CODE = Path(__file__).resolve().parent
 ROOT = CODE.parent
 # Defaults assume the repository layout (dataset/ and code/ side by side, output.csv at the root).
 # Override when the code is unpacked elsewhere.
-DATASET = Path(os.environ.get("CAMPAIGN_AGENT_DATASET", ROOT / "dataset")).resolve()
-OUTPUT_CSV = Path(os.environ.get("CAMPAIGN_AGENT_OUTPUT", ROOT / "output.csv")).resolve()
+REQUIRED_DATASET_FILES = ("marketing_requests.csv", "case_scopes.sqlite", "delivery_report.sqlite", "ads.sqlite")
+
+
+def _dataset_candidates():
+    env = os.environ.get("CAMPAIGN_AGENT_DATASET")
+    if env:
+        yield Path(env).expanduser()
+    cwd = Path.cwd()
+    for base in (ROOT, CODE, cwd, cwd.parent, ROOT.parent):
+        yield base / "dataset"
+    yield cwd
+
+
+def find_dataset() -> Path:
+    """The kickoff dataset folder: CAMPAIGN_AGENT_DATASET if set, else the first `dataset/` next to the
+    repository, the code folder or the current directory that holds the kickoff files. Paths are
+    absolute, so the run works from any working directory."""
+    env = os.environ.get("CAMPAIGN_AGENT_DATASET")
+    if env:  # an explicit setting is used as given; check_dataset() reports it if it is wrong
+        return Path(env).expanduser().resolve()
+    tried = []
+    for c in _dataset_candidates():
+        c = c.resolve()
+        if c in tried:
+            continue
+        tried.append(c)
+        if all((c / f).is_file() for f in REQUIRED_DATASET_FILES):
+            return c
+    return tried[0]  # reported by check_dataset() with the list of places searched
+
+
+DATASET = find_dataset()
+OUTPUT_CSV = Path(os.environ.get("CAMPAIGN_AGENT_OUTPUT", ROOT / "output.csv")).expanduser().resolve()
+
+
+def check_dataset(dataset: Path | None = None) -> str | None:
+    """Return a readable error when the dataset folder or one of its files is missing, else None."""
+    d = dataset or DATASET
+    missing = [f for f in REQUIRED_DATASET_FILES if not (d / f).is_file()]
+    if not missing:
+        return None
+    if os.environ.get("CAMPAIGN_AGENT_DATASET"):
+        where = f"CAMPAIGN_AGENT_DATASET points to {d}, which"
+    else:
+        where = "searched " + ", ".join(dict.fromkeys(str(c.resolve()) for c in _dataset_candidates())) + "; " + str(d)
+    return (f"Kickoff dataset not found: {where} is missing {', '.join(missing)}. "
+            "Put the challenge's dataset/ folder next to code/, or set CAMPAIGN_AGENT_DATASET=/path/to/dataset.")
 CACHE_DIR = CODE / "cache"
 TRACE_DIR = CODE / "traces"
 
-# Longest a single model call may wait for some model to come back from a rate
-# limit before that step uses its deterministic fallback instead.
-MAX_WAIT_PER_CALL_S = float(os.environ.get("CAMPAIGN_AGENT_MAX_WAIT", 300))
+def _env_num(name, default, cast=float):
+    try:
+        return cast(os.environ.get(name, default))
+    except ValueError:
+        return default
+
+
+# ---------------- request pacing, waiting and batching ----------------
+# Longest one model call waits for some model to come back from a rate limit or overload.
+# Past that the provider is treated as unavailable: the run pauses (finished requests are kept
+# in the checkpoint) instead of waiting for hours. Rerun the same command to continue.
+MAX_WAIT_PER_CALL_S = _env_num("CAMPAIGN_AGENT_MAX_WAIT", 300)
+# Requests per minute per model, so a run does not burst past the provider's limit. A 429 halves
+# a model's pace until calls succeed again. CAMPAIGN_AGENT_RPM overrides both; 0 turns pacing off.
+RPM_PER_MODEL = {"gemini": 10, "anthropic": 50}
+if os.environ.get("CAMPAIGN_AGENT_RPM"):
+    RPM_PER_MODEL = {p: _env_num("CAMPAIGN_AGENT_RPM", 0) for p in RPM_PER_MODEL}
+# If the first model's next slot is further away than this, a free model lower in the list is used.
+PACE_PATIENCE_S = 10.0
+# Requests processed together (and checkpointed together); also bounds request spikes.
+CASE_BATCH = _env_num("CAMPAIGN_AGENT_BATCH", 12, int)  # a multiple of WRITE_BATCH
+# Items combined into one model call. Plan writing is heavier, so fewer per call.
+PARSE_BATCH = _env_num("CAMPAIGN_AGENT_PARSE_BATCH", 8, int)
+CLASSIFY_BATCH = _env_num("CAMPAIGN_AGENT_CLASSIFY_BATCH", 25, int)
+WRITE_BATCH = _env_num("CAMPAIGN_AGENT_WRITE_BATCH", 3, int)
+# Output budget for one combined call (non-streaming requests must stay moderate).
+MAX_BATCH_TOKENS = 20000
 
 # Two model tiers per provider: "small" for high-volume extraction and
 # classification, "large" for vision, judgment calls and plan writing.

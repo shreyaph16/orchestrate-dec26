@@ -52,9 +52,11 @@ class Env:
 
     def __enter__(self):
         self.saved_env = {k: os.environ.pop(k, None) for k in ENV_KEYS}
-        self.saved_cfg = {k: getattr(config, k) for k in self.new} | {"MAX_WAIT_PER_CALL_S": config.MAX_WAIT_PER_CALL_S}
+        self.saved_cfg = {k: getattr(config, k) for k in self.new} | {"MAX_WAIT_PER_CALL_S": config.MAX_WAIT_PER_CALL_S,
+                                                                      "RPM_PER_MODEL": config.RPM_PER_MODEL}
         for k, v in self.new.items():
             setattr(config, k, v)
+        config.RPM_PER_MODEL = {}  # no pacing in tests unless a test sets it
         if self.max_wait is not None:
             config.MAX_WAIT_PER_CALL_S = self.max_wait
         return self
@@ -186,20 +188,13 @@ class ScriptedBackend:
 def make_llm(tmp, main, backup=None, small=None, large=None):
     """An LLM wired to scripted backends, bypassing key resolution."""
     from agent.llm import LLM
-    llm = LLM.__new__(LLM)
-    llm.cache_dir = tmp
-    llm.cache_dir.mkdir(parents=True, exist_ok=True)
+    llm = LLM(cache_dir=tmp / "llm", health=Health(notify=lambda m: None), enabled=False)
     llm.credentials = backends.Credentials(main.provider, "k" * 20, "test", "test")
     llm.provider = main.provider
     llm.backup = backends.Credentials(backup.provider, "b" * 20, "test", "test") if backup else None
-    llm.backup_note = None
     llm._backends = {main.provider: main}
     if backup:
         llm._backends[backup.provider] = backup
-    llm.health = Health(notify=lambda m: None)
-    llm._routes = {}
-    import threading
-    llm._local = threading.local()
     saved = {p: dict(config.MODELS[p]) for p in config.MODELS}
     if small:
         for p, ms in small.items():
@@ -249,25 +244,34 @@ def test_routing():
             ok("503 on every Gemini model -> backup Anthropic model answers")
             restore_models(saved)
 
-            # daily quota -> out for the run, never retried
+            # quota reported -> 15 min rest (not retried meanwhile); reported again after the rest -> dropped
             g = ScriptedBackend("gemini", ["g1", "g2"], {"g1": quota})
             llm, saved = make_llm(tmp / "c", g, small={"gemini": ["g1", "g2"]})
+            now = [1000.0]
+            llm.health.clock = lambda: now[0]
             for i in range(4):
                 ask(llm, text=f"q{i}")
-            assert g.calls.count("g1") == 1 and llm.model_for("small") == "g2", g.calls
-            ok("daily quota on g1 -> dropped for the run (1 attempt), g2 now first in line")
+            assert g.calls.count("g1") == 1 and not llm.health.out(("gemini", "g1")), g.calls
+            now[0] += 901
+            for i in range(4, 8):
+                ask(llm, text=f"q{i}")
+            assert g.calls.count("g1") == 2 and llm.health.out(("gemini", "g1")) and llm.model_for("small") == "g2"
+            ok("quota on g1 -> rests 15 min (1 attempt meanwhile); quota again after the rest -> dropped for the run")
             restore_models(saved)
 
         with Env(max_wait=0.5):
-            # everything rests longer than the wait limit -> rules fallback, quickly
+            # everything rests longer than the wait limit -> the run pauses; this and later steps use rules at once
             before = sum(USAGE.fallbacks.values())
             g = ScriptedBackend("gemini", ["g1", "g2"], {"g1": rl, "g2": rl})
             llm, saved = make_llm(tmp / "d", g, small={"gemini": ["g1", "g2"]})
             t0 = time.time()
             r, ev = ask(llm)
-            assert r is None and ev[-1]["source"] == "rules" and time.time() - t0 < 2, (r, ev)
-            assert sum(USAGE.fallbacks.values()) == before + 1
-            ok("every model rate limited beyond the wait limit -> step uses its rules (no crash, no long hang)")
+            assert r is None and ev[-1]["source"] == "rules" and ev[-1].get("retry") and time.time() - t0 < 2, (r, ev)
+            assert sum(USAGE.fallbacks.values()) == before + 1 and llm.paused
+            n = len(g.calls)
+            r, ev = ask(llm, text="later")
+            assert r is None and len(g.calls) == n and "paused" in ev[-1]["reason"]
+            ok("every model rate limited beyond the wait limit -> run pauses; later steps use rules without calling")
             restore_models(saved)
 
         with Env(max_wait=10):
