@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 from dataclasses import asdict, dataclass, field
 
+import config
+
 from .llm import LLM
 
 ASK_ENUM = ["creative_recommendation", "proposed_test", "analyze_completed_test", "peer_benchmark",
@@ -117,7 +119,9 @@ def build_spec(req: dict, llm: LLM) -> RequestSpec:
     )
     extracted = None
     if llm.available():
-        extracted = llm.json(purpose="parse_request", system=SPEC_SYSTEM, user=req["question"], schema=SPEC_SCHEMA)
+        # usually a cache hit: prime_specs() reads all questions in combined calls first
+        extracted = llm.json_batch(purpose="parse_request", system=SPEC_SYSTEM, items={"q": req["question"]},
+                                   item_schema=SPEC_SCHEMA, max_tokens_per_item=1500).get("q")
     rules = rule_extract(req["question"])
     if extracted is None:
         extracted = rules
@@ -128,6 +132,18 @@ def build_spec(req: dict, llm: LLM) -> RequestSpec:
         if hasattr(spec, k):
             setattr(spec, k, v)
     return spec
+
+
+def prime_specs(llm, requests, workers: int = 1) -> int:
+    """Read every distinct request question in combined calls (config.PARSE_BATCH per call), so the
+    per-request parse in build_spec() is a cache hit. Returns the number of questions answered."""
+    if not llm.available():
+        return 0
+    questions = list(dict.fromkeys(r["question"] for r in requests))
+    got = llm.json_batch(purpose="parse_request", system=SPEC_SYSTEM, items={f"q{i}": q for i, q in enumerate(questions)},
+                         item_schema=SPEC_SCHEMA, batch_size=config.PARSE_BATCH, max_tokens_per_item=1500,
+                         workers=workers)
+    return len(got)
 
 
 # Mode-switching flags must be grounded in the question text: a model that

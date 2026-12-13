@@ -6,7 +6,7 @@ the model responds, so the model cannot change them.
 """
 from __future__ import annotations
 
-import json
+import config
 
 
 WRITE_SCHEMA = {
@@ -90,11 +90,30 @@ def fact_sheet(spec, row, pairs, alloc, comps, feas, creative, ev):
 
 
 def write_prose(llm, spec, row, pairs, alloc, comps, feas, creative, ev):
+    """One plan's prose (single call; usually a cache hit when write_many() ran first)."""
     facts = fact_sheet(spec, row, pairs, alloc, comps, feas, creative, ev)
     out = None
     if llm.available():
-        out = llm.json(purpose="write_plan", system=WRITE_SYSTEM, model="large", effort="medium",
-                       user=json.dumps(facts, default=str), schema=WRITE_SCHEMA)
+        out = llm.json_batch(purpose="write_plan", system=WRITE_SYSTEM, items={"c": facts}, item_schema=WRITE_SCHEMA,
+                             model="large", effort="medium", max_tokens_per_item=WRITE_TOKENS).get("c")
+    return finish_prose(out, spec, row, alloc, comps, feas, creative)
+
+
+WRITE_TOKENS = 5000  # output budget per plan, including the model's thinking
+
+
+def write_many(llm, facts_by_id: dict, workers: int = 1, meta: dict | None = None) -> dict:
+    """Write several plans in combined calls (config.WRITE_BATCH plans per call). Each plan's answer is
+    checked and cached on its own; plans a combined answer misses are written one by one."""
+    if not llm.available() or not facts_by_id:
+        return {}
+    return llm.json_batch(purpose="write_plan", system=WRITE_SYSTEM, items=facts_by_id, item_schema=WRITE_SCHEMA,
+                          model="large", effort="medium", batch_size=config.WRITE_BATCH,
+                          max_tokens_per_item=WRITE_TOKENS, workers=workers, meta=meta)
+
+
+def finish_prose(out, spec, row, alloc, comps, feas, creative):
+    """Merge the model's prose with code-computed fields, or use the template when there is none."""
     src = "llm"
     if out is None:
         out, src = _template(spec, row, alloc, comps, feas, creative), "template"
