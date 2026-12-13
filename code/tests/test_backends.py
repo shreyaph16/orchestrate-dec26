@@ -22,7 +22,7 @@ import config  # noqa: E402
 from agent import backends  # noqa: E402
 
 ENV_KEYS = ["CAMPAIGN_AGENT_API_KEY", "CAMPAIGN_AGENT_PROVIDER", "GEMINI_API_KEY", "GOOGLE_API_KEY",
-            "ANTHROPIC_API_KEY", "CAMPAIGN_AGENT_ANTHROPIC_API_KEY"]
+            "ANTHROPIC_API_KEY", "CAMPAIGN_AGENT_ANTHROPIC_API_KEY", "CAMPAIGN_AGENT_BACKUP_API_KEY"]
 GEMINI_KEY = "AIzaSyTestKey000000000000000000000000000"
 GEMINI_NEW_KEY = "AQ.Ab8RN6TestKey0000000000000000000"
 ANTHROPIC_KEY = "sk-ant-api03-TestKey0000000000000000"
@@ -157,8 +157,6 @@ def test_gemini_end_to_end():
         os.environ["ANTHROPIC_API_KEY"] = ANTHROPIC_KEY  # stray shell key must not win
         config.api_key, config.provider = GEMINI_KEY, "auto"
         config.CACHE_DIR, config.TRACE_DIR = tmp / "cache", tmp / "traces"
-        import agent.llm as llm_mod
-        llm_mod.LLM.__init__.__defaults__ = (config.CACHE_DIR / "llm",)
         rc = agent_main.main(["--input", "sample", "--cases", "case_01,case_32,case_34", "--workers", "1",
                               "--out", str(tmp / "out.csv")])
         assert rc in (None, 0), f"run exited {rc}"

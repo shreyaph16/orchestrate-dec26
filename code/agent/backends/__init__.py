@@ -16,6 +16,11 @@ Provider for provider="auto":
   - any other format: checked against Gemini's (free) model list; if Gemini
     accepts it the provider is gemini, otherwise resolution fails with a clear
     message. Unknown keys are never sent to Anthropic.
+
+Backup key (optional): config.backup_api_key or CAMPAIGN_AGENT_BACKUP_API_KEY.
+It must belong to the OTHER provider; its models are tried after the main
+key's models when those are rate limited, overloaded or out of quota. A backup
+key for the same provider is ignored: limits are per project, so it adds nothing.
 """
 from __future__ import annotations
 
@@ -101,6 +106,31 @@ def resolve_credentials(probe=None) -> Credentials:
     if want != "auto":
         return Credentials(None, "", "", f"no {want} key configured")
     return Credentials(None, "", "", "no key configured")
+
+
+def resolve_backup(primary: Credentials, probe=None) -> tuple[Credentials | None, str | None]:
+    """The optional second-provider key. Returns (credentials or None, note to print or None)."""
+    for source, raw in (("config.backup_api_key", getattr(config, "backup_api_key", "")),
+                        ("CAMPAIGN_AGENT_BACKUP_API_KEY", os.environ.get("CAMPAIGN_AGENT_BACKUP_API_KEY"))):
+        key = _clean(raw)
+        if not key:
+            continue
+        if primary.provider is None:
+            return None, f"backup key in {source} ignored: there is no main key"
+        if key == primary.key:
+            return None, f"backup key in {source} ignored: it is the main key"
+        prov = provider_from_format(key)
+        reason = f"key format ({key[:4]}…) identifies {prov}" if prov else None
+        if prov is None and probe is not None and probe(key):
+            prov, reason = "gemini", "unrecognized key format accepted by the Gemini API"
+        if prov is None:
+            return None, (f"backup key in {source} ignored: it is not an Anthropic ('{ANTHROPIC_PREFIX}…') "
+                          "or Google ('AIza…', 'AQ.…') key")
+        if prov == primary.provider:
+            return None, (f"backup key in {source} ignored: it is also a {prov} key, and {prov} limits are "
+                          "per project, so a second key adds no capacity. Use a key for the other provider")
+        return Credentials(prov, key, source, reason), None
+    return None, None
 
 
 def gemini_key_probe(key: str) -> bool:

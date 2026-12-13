@@ -39,6 +39,7 @@ Set the key in `code/config.py`. Do not commit it.
 ```python
 api_key = "your-key"
 provider = "auto"      # or "gemini" / "anthropic" to force the backend
+backup_api_key = ""    # optional: a key for the OTHER provider, used when the main one is rate limited
 ```
 
 Or use environment variables: `CAMPAIGN_AGENT_API_KEY` (with `CAMPAIGN_AGENT_PROVIDER`), or
@@ -58,8 +59,11 @@ How the backend is chosen (`code/agent/backends/__init__.py`):
 - The first line of every run names the backend, where the key came from and which models were chosen.
 - The run then checks the key with one small call before it processes any request. If the key does not
   work, it stops with the provider's error message and writes nothing.
-- Gemini models are chosen from `config.MODELS["gemini"]`: the first one your key can access is used.
-  To pin models, set `CAMPAIGN_AGENT_MODEL_SMALL` and `CAMPAIGN_AGENT_MODEL_LARGE`.
+- Gemini models come from `config.MODELS["gemini"]`; models your key cannot access are skipped.
+  To pin the main provider's models, set `CAMPAIGN_AGENT_MODEL_SMALL` and `CAMPAIGN_AGENT_MODEL_LARGE`.
+- `backup_api_key` (or `CAMPAIGN_AGENT_BACKUP_API_KEY`) is optional. It must be a key for the other
+  provider. A second key for the same provider is ignored, because that provider's limits are per
+  project, so it adds no capacity.
 
 Without a key the agent still runs end to end. The model steps then use deterministic rules and
 templates, and the evaluator marks what it could not verify, such as creative requirements that need
@@ -70,6 +74,12 @@ with a stand-in client:
 
 ```bash
 python3 code/tests/test_backends.py
+```
+
+To check the handling of 429, 503, quota and timeout errors, with simulated failures on both providers:
+
+```bash
+python3 code/tests/test_rate_limits.py
 ```
 
 ### 4. Reproduce `output.csv` (the 500 scored requests)
@@ -109,7 +119,47 @@ python3 code/evaluation/main.py --run sample
 
 This runs the 37 sample requests and compares them with `dataset/sample_output.csv`: allocations,
 unallocated budget, decision metrics, evidence citations and comparisons. The report goes to
-`code/evaluation/evaluation_sample.md`. To run a few cases only, add `--cases case_01,case_02`. This replaces the previous run's files in `code/traces/<run>/`.
+`code/evaluation/evaluation_sample.md`, and its usage to `code/evaluation/usage_report_sample.md`. To run a few cases only, add `--cases case_01,case_02`. This replaces the previous run's files in `code/traces/<run>/`.
+
+### Rate limits (429), overload (503) and quotas
+
+Each model tier has an ordered list of models: the main key's models, then the backup key's models.
+The run prints both lists at startup, for example:
+
+```text
+small models: gemini-3.8-flash → gemini-3-flash-preview → gemini-2.5-flash → gemini-2.5-flash-lite → claude-haiku-5-5
+large models: gemini-3.1-pro-preview → gemini-3.8-flash → gemini-2.5-pro → gemini-2.5-flash → claude-opus-5-5
+```
+
+- Each model has its own rate limits, so the list adds capacity. Calls go to the first model that is
+  not resting.
+- **429 (rate limited):** that model rests for the delay the provider asks for (Google sends one), and
+  the next model answers the call at once.
+- **503 or 529 (overloaded), server errors and timeouts:** the model rests for 5 seconds, doubling on
+  repeated failures up to 2 minutes, and the next model answers.
+- **Daily quota or spend limit used up:** the model is dropped for the rest of the run.
+- The agent only waits when every model in the list is resting, and for at most 5 minutes per call
+  (`CAMPAIGN_AGENT_MAX_WAIT`, in seconds).
+- After that, or when every model is out of quota, only that step (reading the request, classifying
+  a note, inspecting an ad, or writing the plan) uses the deterministic rules. The plan itself is still
+  computed and validated. A request is never dropped because of a rate limit.
+- The lists set the quality floor. Plan writing and ad inspection only use the `large` list, which
+  has no lite models.
+- If the main key does not work, the run stops before writing anything. It also stops if every model
+  is already out of quota at startup. A backup key that does not work is dropped with a notice, and
+  the run continues on the main key.
+
+While it runs, the agent prints a `[models]` line when a model rests, switches or runs out of quota.
+Every 25 requests it prints a `progress:` line. At the end it says how many requests had a step
+answered by the rules. Fallback answers are not saved, so **running the same command again** later
+only calls a model for those steps. Every other answer comes from the cache.
+
+Each case's trace (`code/traces/<run>/traces.jsonl`, field `model_calls`) records which model, or the
+rules, answered each step. `usage_report.md` lists failovers per model and fallbacks per step, and
+`evaluation.md` counts the requests that had a fallback.
+
+On a free Gemini tier, a full run of 500 requests can take hours or hit the daily cap. A backup key
+for the other provider, or a paid key, avoids that.
 
 ### Reproducibility, cost and time
 
@@ -129,7 +179,10 @@ unallocated budget, decision metrics, evidence citations and comparisons. The re
 |---|---|
 | `The gemini/anthropic backend rejected the key` | Check the key. If the backend is wrong, set `provider` in `code/config.py` |
 | `Could not tell which provider the key … belongs to` | Set `provider = "gemini"` (or `"anthropic"`) in `code/config.py` |
-| A Gemini model is not found | Pin one your key can use with `CAMPAIGN_AGENT_MODEL_SMALL` and `CAMPAIGN_AGENT_MODEL_LARGE` |
+| A Gemini model is not found | It is skipped automatically. To pin one, use `CAMPAIGN_AGENT_MODEL_SMALL` and `CAMPAIGN_AGENT_MODEL_LARGE` |
+| Many `[models] … rate limited (429)` lines | Expected on low quotas: the next model answers. Lower `--workers`, add `backup_api_key`, or rerun later to fill in fallback steps |
+| `no small/large model can answer (… quota used up)` at startup | Daily quota is spent: wait for the reset, add `backup_api_key` for the other provider, or use a paid key |
+| `backup key … ignored` | The backup key must be for the other provider, and a main key must be set |
 | `FileNotFoundError` for a `.sqlite` or CSV file | Set `CAMPAIGN_AGENT_DATASET` to the kickoff `dataset/` folder |
 | `ffmpeg` not found | Install ffmpeg; it is only needed for video frames when a key is set |
 | Evaluator says `traces.jsonl` is missing | Run `python3 code/main.py` (or `--input sample`) first |

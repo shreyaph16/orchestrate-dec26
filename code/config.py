@@ -8,13 +8,19 @@ exact rules. A key is only ever sent to Anthropic if it is an Anthropic key
 
 Instead of editing this file you can set CAMPAIGN_AGENT_API_KEY (and
 CAMPAIGN_AGENT_PROVIDER), or GEMINI_API_KEY / GOOGLE_API_KEY / ANTHROPIC_API_KEY.
-Never commit a real key: keep `api_key` empty in version control.
+Optionally put a key for the other provider in `backup_api_key` (or
+CAMPAIGN_AGENT_BACKUP_API_KEY) to fail over to it when the main provider's
+models are rate limited or overloaded.
+Never commit a real key: keep `api_key` and `backup_api_key` empty in version control.
 """
 import os
 from pathlib import Path
 
 api_key = ""
 provider = "auto"  # "auto" | "gemini" | "anthropic"
+# Optional key for the OTHER provider. Its models take over when every model of
+# the main key is rate limited, overloaded or out of quota. Leave empty to use one provider.
+backup_api_key = ""
 
 CODE = Path(__file__).resolve().parent
 ROOT = CODE.parent
@@ -25,15 +31,24 @@ OUTPUT_CSV = Path(os.environ.get("CAMPAIGN_AGENT_OUTPUT", ROOT / "output.csv")).
 CACHE_DIR = CODE / "cache"
 TRACE_DIR = CODE / "traces"
 
+# Longest a single model call may wait for some model to come back from a rate
+# limit before that step uses its deterministic fallback instead.
+MAX_WAIT_PER_CALL_S = float(os.environ.get("CAMPAIGN_AGENT_MAX_WAIT", 300))
+
 # Two model tiers per provider: "small" for high-volume extraction and
 # classification, "large" for vision, judgment calls and plan writing.
-# Gemini entries are preference lists: the first model the key can see is used
-# (checked once with the models endpoint), because Gemini model names change often.
-# Override any tier with CAMPAIGN_AGENT_MODEL_SMALL / CAMPAIGN_AGENT_MODEL_LARGE.
+# Each tier is an ordered route list. The first model is used while it answers;
+# when it is rate limited (429), overloaded (503) or out of quota, the next one
+# takes over, then the backup provider's list. Each model has its own rate
+# limits, so the list adds capacity. The lists are also the quality floor: a
+# tier never falls back to a model that is not listed for it (the "large" list
+# has no lite models). If every model is unavailable, that step uses the
+# deterministic rules instead. Gemini models the key cannot see are skipped.
+# Pin the main provider's tier with CAMPAIGN_AGENT_MODEL_SMALL / CAMPAIGN_AGENT_MODEL_LARGE.
 MODELS = {
     "anthropic": {"small": ["claude-haiku-5-5"], "large": ["claude-opus-5-5"]},
     "gemini": {
-        "small": ["gemini-3.8-flash", "gemini-3-flash-preview", "gemini-2.5-flash"],
+        "small": ["gemini-3.8-flash", "gemini-3-flash-preview", "gemini-2.5-flash", "gemini-2.5-flash-lite"],
         "large": ["gemini-3.1-pro-preview", "gemini-3.8-flash", "gemini-2.5-pro", "gemini-2.5-flash"],
     },
 }
@@ -51,6 +66,7 @@ PRICING = {
     "gemini-3.1-pro-preview": (2.00, 12.00, 0.20),
     "gemini-2.5-flash": (0.30, 2.50, 0.03),
     "gemini-2.5-pro": (1.25, 10.00, 0.125),
+    "gemini-2.5-flash-lite": (0.10, 0.40, 0.01),
 }
 
 
