@@ -4,6 +4,7 @@
 - Rows: 500 for 500 requests (missing: 0)
 - Verdicts: PASS 460, PARTIAL 40, FAIL 0
 - LLM claim judge: off (no API key or --no-judge)
+- Requests where a model step fell back to the deterministic rules (rate limits, overload or quota): 0
 
 ## Verdicts by case
 

@@ -226,7 +226,10 @@ def main(argv=None):
     lines += [f"- Output header matches contract: **{header == expected}**",
               f"- Rows: {len(rows)} for {len(reqs)} requests (missing: {len(set(reqs) - set(rows))})",
               f"- Verdicts: PASS {counts['PASS']}, PARTIAL {counts['PARTIAL']}, FAIL {counts['FAIL']}",
-              f"- LLM claim judge: {'on' if use_judge else 'off (no API key or --no-judge)'}", ""]
+              f"- LLM claim judge: {'on' if use_judge else 'off (no API key or --no-judge)'}",
+              f"- Requests where a model step fell back to the deterministic rules (rate limits, overload or "
+              f"quota): {sum(1 for t in traces.values() if any(e.get('source') == 'rules' for e in t.get('model_calls', [])))}",
+              ""]
     if golds:
         n = len(results)
         ex = sum(1 for r in results if r[3].get("alloc_exact"))
@@ -281,7 +284,19 @@ def write_usage_report(run_dir: Path):
               "Calls by purpose (agent run):", ""]
     for p, m in u.get("by_purpose", {}).items():
         lines.append(f"- {p}: {m['calls']} calls, {m['input']:,} in / {m['output']:,} out")
-    (HERE / "usage_report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    if u.get("unavailable"):
+        lines += ["", "Model failovers (agent run): times each model was unavailable and the next model in its "
+                  "route list was tried.", ""]
+        for model, kinds in u["unavailable"].items():
+            lines.append(f"- {model}: " + ", ".join(f"{k} {v}" for k, v in sorted(kinds.items())))
+    if u.get("fallbacks"):
+        lines += ["", "Model steps answered by the deterministic rules because no model could answer:", ""]
+        for p, k in u["fallbacks"].items():
+            lines.append(f"- {p}: {k}")
+        for r, k in u.get("fallback_reasons", {}).items():
+            lines.append(f"  - reason: {r} ({k})")
+    name = "usage_report.md" if run_dir.name == "scored" else f"usage_report_{run_dir.name}.md"
+    (HERE / name).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
