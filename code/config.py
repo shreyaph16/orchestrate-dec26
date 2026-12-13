@@ -16,7 +16,7 @@ Never commit a real key: keep `api_key` and `backup_api_key` empty in version co
 import os
 from pathlib import Path
 
-api_key = ""
+api_key = "AQ.Ab8RN6Kr8xfYPbvs1RI2-T2D4EbFKijXk7gS7ur8qRajnJPDPQ"
 provider = "auto"  # "auto" | "gemini" | "anthropic"
 # Optional key for the OTHER provider. Its models take over when every model of
 # the main key is rate limited, overloaded or out of quota. Leave empty to use one provider.
